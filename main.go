@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
 //go:embed ui/*
 var uiFiles embed.FS
@@ -41,7 +41,8 @@ type Job struct {
 	Log      []string `json:"log"`
 	Error    string   `json:"error"`
 	Finished bool     `json:"finished"`
-	Result   string   `json:"result"` // e.g. path of the ISO that is ready
+	Result   string   `json:"result"`  // e.g. path of the ISO that is ready
+	Restart  string   `json:"restart"` // after an update: the new instance's address
 	cancel   chan struct{}
 	lastT    time.Time
 	lastB    int64
@@ -56,7 +57,7 @@ func (j *Job) start(stage string) (chan struct{}, error) {
 		return nil, errors.New("something is already running")
 	}
 	j.Running, j.Stage, j.Done, j.Total, j.Speed = true, stage, 0, 0, 0
-	j.Error, j.Finished, j.Result, j.Log = "", false, "", nil
+	j.Error, j.Finished, j.Result, j.Log, j.Restart = "", false, "", nil, ""
 	j.cancel = make(chan struct{})
 	j.lastT, j.lastB = time.Now(), 0
 	return j.cancel, nil
@@ -149,6 +150,7 @@ func main() {
 	hIso := flag.String("iso", "", "internal")
 	hDev := flag.String("dev", "", "internal")
 	noBrowser := flag.Bool("no-browser", false, "don't open a window; print the address")
+	handoff := flag.Bool("handoff", false, "internal: started by an update; the old window moves over to this instance")
 	port := flag.Int("port", 0, "port to listen on (default: random)")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
@@ -161,8 +163,15 @@ func main() {
 		os.Exit(runWriteHelper(*hIso, *hDev))
 	}
 	os.MkdirAll(cacheDir(), 0o755)
-	if lf, err := os.OpenFile(filepath.Join(cacheDir(), "alg-usb-builder.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
+	loadSettings()
+	go cleanupOldVersion()
+	logPath := filepath.Join(cacheDir(), "alg-usb-builder.log")
+	if fi, err := os.Stat(logPath); err == nil && fi.Size() > 1<<20 {
+		os.Rename(logPath, logPath+".1") // keep one previous log
+	}
+	if lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 		log.SetOutput(lf)
+		log.Printf("ALG USB Builder %s starting (%s/%s)", version, runtime.GOOS, runtime.GOARCH)
 	}
 
 	b := make([]byte, 16)
@@ -197,7 +206,7 @@ func main() {
 		defer job.mu.Unlock()
 		return map[string]any{"running": job.Running, "stage": job.Stage, "done": job.Done, "total": job.Total,
 			"speed": job.Speed, "log": append([]string(nil), job.Log...), "error": job.Error,
-			"finished": job.Finished, "result": job.Result}, nil
+			"finished": job.Finished, "result": job.Result, "restart": job.Restart}, nil
 	}))
 	mux.HandleFunc("/api/sources", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return listSources(), nil
@@ -260,6 +269,10 @@ func main() {
 		return "started", nil
 	}))
 	mux.HandleFunc("/api/helper", api(handleHelperReport))
+	mux.HandleFunc("/api/update", api(handleUpdateStatus))
+	mux.HandleFunc("/api/update/check", api(handleUpdateCheck))
+	mux.HandleFunc("/api/update/settings", api(handleUpdateSettings))
+	mux.HandleFunc("/api/update/install", api(handleUpdateInstall))
 	mux.HandleFunc("/api/cancel", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		job.mu.Lock()
 		defer job.mu.Unlock()
@@ -280,8 +293,17 @@ func main() {
 	serverAddr = ln.Addr().String()
 	url := fmt.Sprintf("http://%s/?t=%s", serverAddr, token)
 	fmt.Printf("ALG USB Builder %s\nOpen: %s\n", version, url)
-	if !*noBrowser {
-		openWindow(url)
+	settingsMu.Lock()
+	auto := settings.AutoCheck
+	settingsMu.Unlock()
+	if auto {
+		go checkForUpdate()
+	}
+
+	if !*noBrowser || *handoff {
+		if !*handoff {
+			openWindow(url)
+		}
 		// Quit when the window has been closed for a while (and nothing is running).
 		go func() {
 			for range time.Tick(5 * time.Second) {

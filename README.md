@@ -15,6 +15,17 @@ Makes a bootable USB stick for **Arch Linux** or an **Arch Linux GUI (ALG)** edi
 2. **Choose the USB stick.** Only USB and removable disks are offered, and never the disk your system runs from.
 3. **Write.** Type `ERASE` to confirm. The stick is unmounted, written, then read back and compared with the image.
 
+## Updates
+
+The app checks this repository's latest release when it starts, and *Check for updates* in the header checks on
+demand. When there's a newer version, *Update and restart* downloads the zip for your system, checks it against the
+release's `SHA256SUMS`, replaces the app's own executable and reopens the window in the new version. *Skip this
+version* hides that release's banner; the start-up check can be turned off in the same panel. Settings are kept in
+`~/.config/alg-usb-builder/settings.json` (Windows: `%APPDATA%\alg-usb-builder\settings.json`).
+
+If the app sits in a folder you can't write to (for example `/usr/bin`), it tells you about the new version and links
+to the release instead. The update check needs this repository to be public: GitHub hides private releases from apps.
+
 ## Download
 
 Get the latest from [Releases](https://github.com/Howarddj/alg-usb-builder/releases/latest):

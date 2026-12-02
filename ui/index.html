@@ -64,15 +64,33 @@
   .result.ok { color: var(--ok); } .result.bad { color: var(--danger); }
   .confirm { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .confirm input { max-width: 160px; font-family: var(--mono); }
+  header .hdr { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  header .hdr .ver { margin-left: 0; }
+  .update { border-color: var(--accent); background: var(--accent-soft); }
+  .update h2 { margin-bottom: 6px; }
+  .update .notes { font-size: 13px; color: var(--muted); white-space: pre-wrap; max-height: 140px; overflow: auto;
+                   margin: 8px 0 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .update .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .close { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 18px; padding: 0 4px; }
 </style>
 </head>
 <body>
 <header>
   <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="4" width="24" height="16" rx="2" fill="none" stroke="#1793d1" stroke-width="4"/><rect x="27" y="9" width="4" height="5" fill="#1793d1"/><rect x="34" y="9" width="4" height="5" fill="#1793d1"/><rect x="14" y="20" width="36" height="40" rx="7" fill="#1793d1"/><path d="M26 42l6-10 6 10z" fill="#fff"/></svg>
   <h1>ALG USB Builder</h1>
-  <span class="ver" id="ver"></span>
+  <span class="hdr"><span class="ver" id="ver"></span>
+    <button class="link" id="checkUpdates">Check for updates</button></span>
 </header>
 <main>
+  <section id="upd" class="update" hidden>
+    <h2><span id="updTitle">Updates</span><button class="close" id="updClose" title="Close">×</button></h2>
+    <div id="updText" class="muted"></div>
+    <div class="notes" id="updNotes" hidden></div>
+    <div class="acts" id="updActs"></div>
+    <label class="chk"><input type="checkbox" id="autoCheck"> Check for updates when the app starts</label>
+  </section>
+
   <section id="s1">
     <h2><span class="n">1</span>Choose what to put on the stick
       <span class="right"><button class="link" id="refreshSources">Refresh</button></span></h2>
@@ -230,6 +248,12 @@ async function poll() {
     lg.textContent = (st.log || []).join("\n");
     if (atEnd) lg.scrollTop = lg.scrollHeight;
     $("cancel").hidden = !st.running || (st.stage || "").startsWith("Building");
+    if (st.finished && mode === "update" && !st.error && st.restart) {
+      mode = null;
+      $("result").className = "result ok"; $("result").textContent = "Updated. Restarting…";
+      setTimeout(() => { location.href = st.restart; }, 1200);
+      return;
+    }
     if (st.finished && mode) {
       const m = mode; mode = null;
       ["s1", "s2"].forEach(s => $(s).classList.remove("off"));
@@ -253,6 +277,58 @@ async function poll() {
   }
   setTimeout(poll, st.running ? 500 : 1500);
 }
+
+// ---------- updates ----------
+let upd = null;
+function showUpdate(st, manual) {
+  upd = st;
+  const i = st.info, panel = $("upd");
+  $("autoCheck").checked = !!st.settings.autoCheck;
+  if (!i) { if (manual) { panel.hidden = false; $("updTitle").textContent = "Updates"; $("updText").textContent = "Checking…"; $("updActs").innerHTML = ""; $("updNotes").hidden = true; } return; }
+  const show = manual || (i.available && !i.skipped);
+  panel.hidden = !show;
+  if (!show) return;
+  $("updNotes").hidden = true; $("updActs").innerHTML = "";
+  if (i.error) {
+    $("updTitle").textContent = "Couldn't check for updates";
+    $("updText").textContent = i.error;
+    $("updActs").innerHTML = '<button id="updRetry">Try again</button>';
+    $("updRetry").onclick = () => checkUpdates(true);
+  } else if (!i.available) {
+    $("updTitle").textContent = "You're up to date";
+    $("updText").textContent = `Version ${i.current} is the latest.`;
+  } else {
+    $("updTitle").textContent = `Version ${i.latest} is available`;
+    $("updText").textContent = `You have ${i.current}.` + (i.size ? ` The download is ${human(i.size)}.` : "") + (i.skipped ? " You chose to skip this version." : "");
+    if (i.notes) { $("updNotes").hidden = false; $("updNotes").textContent = i.notes.replace(/```[\s\S]*?```/g, "").replace(/\n{3,}/g, "\n\n").trim(); if (!$("updNotes").textContent) $("updNotes").hidden = true; }
+    $("updActs").innerHTML = (i.canUpdate ? '<button class="primary" id="updNow">Update and restart</button>'
+                                          : `<span class="muted">${esc(i.why)}</span>`)
+      + (i.url ? ` <button id="updPage">Release page</button>` : "")
+      + (i.skipped ? "" : ' <button id="updSkip">Skip this version</button>');
+    if ($("updNow")) $("updNow").onclick = installUpdate;
+    if ($("updPage")) $("updPage").onclick = () => window.open(i.url, "_blank");
+    if ($("updSkip")) $("updSkip").onclick = async () => { showUpdate(await call("/api/update/settings", { skipVersion: i.latest }), false); };
+  }
+}
+async function checkUpdates(manual) {
+  if (manual) showUpdate({ settings: upd ? upd.settings : { autoCheck: true }, info: null }, true);
+  try { if (manual) await call("/api/update/check", {}); showUpdate(await call("/api/update"), manual); }
+  catch (e) { showUpdate({ settings: upd ? upd.settings : {}, info: { error: e.message } }, true); }
+}
+async function installUpdate() {
+  try { await call("/api/update/install", {}); mode = "update"; showProgress(); $("upd").hidden = true; }
+  catch (e) { alert(e.message); }
+}
+$("checkUpdates").onclick = () => checkUpdates(true);
+$("updClose").onclick = () => { $("upd").hidden = true; };
+$("autoCheck").onchange = async () => { try { upd = await call("/api/update/settings", { autoCheck: $("autoCheck").checked }); } catch (e) {} };
+// The startup check runs in the background; show its result once it's in.
+(async function waitStartupCheck(n) {
+  try { const st = await call("/api/update"); upd = st; $("autoCheck").checked = !!st.settings.autoCheck;
+        if (st.info) { if (st.info.available && !st.info.skipped) showUpdate(st, false); return; }
+        if (!st.settings.autoCheck) return; } catch (e) {}
+  if (n < 20) setTimeout(() => waitStartupCheck(n + 1), 1500);
+})(0);
 
 (async () => {
   try { info = await call("/api/info"); $("ver").textContent = "v" + info.version + " · " + (info.os === "windows" ? "Windows" : "Linux"); } catch (e) {}

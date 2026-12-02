@@ -329,3 +329,5 @@ func stripANSI(s string) string {
 	}
 	return b.String()
 }
+
+func hideChildWindow(c *exec.Cmd) {}

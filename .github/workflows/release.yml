@@ -11,6 +11,9 @@ on:
       version:
         description: 'Version to release, e.g. 1.0.1 (leave empty to only build)'
         required: false
+      notes:
+        description: "What's new (shown in the app's update banner)"
+        required: false
 
 permissions:
   contents: write
@@ -23,10 +26,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Vet
+      - name: Vet and test
         run: |
           go vet ./...
           GOOS=windows go vet ./...
+          go test ./...
       - name: Build
         env:
           VERSION: ${{ inputs.version }}
@@ -61,8 +65,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
         run: |
           {
+            if [ -n "$NOTES" ]; then echo "$NOTES"; echo; fi
             echo "Unzip and run: \`alg-usb-builder.exe\` on Windows 10/11, \`./install.sh\` or \`./alg-usb-builder\` on Linux."
             echo
             echo '```'; cat dist/SHA256SUMS; echo '```'

@@ -220,3 +220,7 @@ func canBuildLocally() bool { return false }
 func buildLocally(ed Edition, cancel chan struct{}) (string, error) {
 	return "", errors.New("building an ALG ISO needs Arch Linux; download a ready-made one instead")
 }
+
+func hideChildWindow(c *exec.Cmd) {
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}
