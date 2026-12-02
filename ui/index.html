@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALG USB Builder</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2330; --muted: #646d7d; --line: #dde1e7;
+    --accent: #1793d1; --accent-ink: #fff; --accent-soft: #e6f3fa; --danger: #c62f2f; --ok: #23854a;
+    --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181e; --card: #1e222a; --text: #e6e9ef; --muted: #9aa3b2; --line: #313743;
+            --accent: #3aa7e0; --accent-soft: #1b3240; --danger: #ef6b6b; --ok: #4cc17d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, "Segoe UI", Cantarell, "Noto Sans", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 28px 6px; }
+  header svg { flex: none; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  header .ver { color: var(--muted); font-size: 13px; margin-left: auto; }
+  main { max-width: 940px; margin: 0 auto; padding: 8px 28px 28px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-top: 16px; }
+  section.off { opacity: .45; pointer-events: none; }
+  h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2 .n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+          display: inline-grid; place-items: center; font-size: 13px; }
+  h2 .right { margin-left: auto; font-weight: 400; }
+  .list { display: grid; gap: 8px; }
+  label.opt { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 10px; align-items: start;
+              border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  label.opt:hover { border-color: var(--accent); }
+  label.opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+  label.opt.dis { cursor: not-allowed; opacity: .6; }
+  label.opt input { margin-top: 3px; }
+  .t { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
+  .note { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--accent-soft);
+         color: var(--accent); margin-left: 6px; font-weight: 600; vertical-align: 1px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  input[type=text] { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+                     color: var(--text); font: inherit; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+           color: var(--text); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.danger { background: var(--danger); color: #fff; border-color: var(--danger); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .link { background: none; border: none; color: var(--accent); padding: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .warn { border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px; font-size: 14px; }
+  .bar { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .bar.indef > div { width: 30%; animation: slide 1.4s infinite ease-in-out; }
+  @keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+  #stage { font-weight: 600; }
+  #nums { color: var(--muted); font-size: 13px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.45 var(--mono);
+        max-height: 200px; overflow: auto; white-space: pre-wrap; margin: 10px 0 0; }
+  .result { margin-top: 10px; font-weight: 600; }
+  .result.ok { color: var(--ok); } .result.bad { color: var(--danger); }
+  .confirm { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .confirm input { max-width: 160px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="4" width="24" height="16" rx="2" fill="none" stroke="#1793d1" stroke-width="4"/><rect x="27" y="9" width="4" height="5" fill="#1793d1"/><rect x="34" y="9" width="4" height="5" fill="#1793d1"/><rect x="14" y="20" width="36" height="40" rx="7" fill="#1793d1"/><path d="M26 42l6-10 6 10z" fill="#fff"/></svg>
+  <h1>ALG USB Builder</h1>
+  <span class="ver" id="ver"></span>
+</header>
+<main>
+  <section id="s1">
+    <h2><span class="n">1</span>Choose what to put on the stick
+      <span class="right"><button class="link" id="refreshSources">Refresh</button></span></h2>
+    <div class="list" id="sources"><div class="muted">Looking up the latest releases…</div></div>
+    <div class="row" id="localRow" hidden>
+      <input type="text" id="localPath" placeholder="Path to an .iso file">
+      <button id="browse">Browse…</button>
+    </div>
+    <div class="row"><button class="primary" id="prepare" disabled>Use this</button>
+      <span class="muted" id="prepNote" style="align-self:center"></span></div>
+  </section>
+
+  <section id="s2" class="off">
+    <h2><span class="n">2</span>Choose the USB stick
+      <span class="right"><button class="link" id="refreshDisks">Refresh</button></span></h2>
+    <div class="list" id="disks"></div>
+    <p class="muted" id="diskHint">Only USB and removable disks can be picked. The disk your system runs from is never offered.</p>
+  </section>
+
+  <section id="s3" class="off">
+    <h2><span class="n">3</span>Write</h2>
+    <div class="warn" id="warnText">Everything on the stick will be erased.</div>
+    <div class="confirm">
+      <span>Type <b>ERASE</b> to confirm:</span>
+      <input type="text" id="confirm" autocomplete="off" spellcheck="false">
+      <button class="danger" id="write" disabled>Write to USB</button>
+    </div>
+  </section>
+
+  <section id="prog" hidden>
+    <h2><span id="stage">Working</span>
+      <span class="right"><button id="cancel">Cancel</button></span></h2>
+    <div class="bar" id="bar"><div></div></div>
+    <div id="nums"></div>
+    <div class="result" id="result"></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+const TOKEN = "%TOKEN%";
+const $ = id => document.getElementById(id);
+async function call(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Token": TOKEN, "Content-Type": "application/json" },
+                                body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function human(n) {
+  if (!n) return "";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+let showAll = false, info = {}, source = null, image = null, imageSize = 0, disk = null, mode = null;
+
+async function loadSources() {
+  $("sources").innerHTML = '<div class="muted">Looking up the latest releases…</div>';
+  let list;
+  try { list = await call("/api/sources"); } catch (e) { $("sources").textContent = e.message; return; }
+  $("sources").innerHTML = list.map(s => `
+    <label class="opt ${s.ok ? "" : "dis"}" data-id="${esc(s.id)}">
+      <input type="radio" name="src" value="${esc(s.id)}" ${s.ok ? "" : "disabled"}>
+      <span class="t">${esc(s.title)}${s.version ? ` <span class="tag">${esc(s.version)}</span>` : ""}${s.cached ? ' <span class="tag">downloaded</span>' : ""}</span>
+      <span class="meta">${human(s.size)}</span>
+      ${s.note ? `<span class="note">${esc(s.note)}</span>` : ""}
+    </label>`).join("");
+  document.querySelectorAll('input[name=src]').forEach(r => r.addEventListener("change", () => pickSource(r.value)));
+  const first = list.find(s => s.ok);
+  if (first && !source) { document.querySelector(`input[value="${first.id}"]`).checked = true; pickSource(first.id); }
+  else if (source) { const r = document.querySelector(`input[value="${source}"]`); if (r && !r.disabled) { r.checked = true; pickSource(source); } }
+}
+function pickSource(id) {
+  source = id;
+  document.querySelectorAll("label.opt[data-id]").forEach(l => l.classList.toggle("sel", l.dataset.id === id));
+  $("localRow").hidden = id !== "local";
+  $("prepare").disabled = false;
+  $("prepare").textContent = id === "local" ? "Use this file" : id.startsWith("build:") ? "Build it" : "Download";
+  $("prepNote").textContent = id.startsWith("build:") ? "You'll be asked for your password." : "";
+}
+$("browse").onclick = async () => { try { const r = await call("/api/browse"); if (r.path) $("localPath").value = r.path; } catch (e) { alert(e.message); } };
+$("refreshSources").onclick = loadSources;
+
+$("prepare").onclick = async () => {
+  if (source === "local" && !$("localPath").value.trim()) { $("localPath").focus(); return; }
+  try { await call("/api/prepare", { source, path: $("localPath").value.trim() }); mode = "prepare"; showProgress(); }
+  catch (e) { alert(e.message); }
+};
+
+async function loadDisks() {
+  let ds;
+  try { ds = await call("/api/disks"); } catch (e) { $("disks").textContent = e.message; return; }
+  ds = ds || [];
+  const fits = d => d.usable && d.size >= imageSize;
+  ds.sort((a, b) => fits(b) - fits(a));
+  if (!ds.some(fits)) disk = null;
+  const shown = showAll ? ds : ds.filter(d => d.usable);
+  const hiddenN = ds.length - shown.length;
+  $("disks").innerHTML = shown.map(d => {
+    const why = !d.usable ? d.reason : d.size < imageSize ? `too small for this image (needs ${human(imageSize)})` : "";
+    return `<label class="opt ${why ? "dis" : ""}" data-id="${esc(d.id)}">
+      <input type="radio" name="disk" value="${esc(d.id)}" ${why ? "disabled" : ""} ${disk === d.id && !why ? "checked" : ""}>
+      <span class="t">${esc(d.name)} — ${esc(d.model)}${d.bus ? ` <span class="tag">${esc(d.bus.toUpperCase())}</span>` : ""}</span>
+      <span class="meta">${human(d.size)}</span>
+      <span class="note">${why ? esc(why) : d.mounts ? "In use as " + esc(d.mounts) + " (will be unmounted)" : "Empty or not mounted"}</span>
+    </label>`; }).join("") + (hiddenN ? `<div class="muted">${hiddenN} other disk${hiddenN > 1 ? "s" : ""} hidden (internal or system disks). <button class="link" id="showAll">Show all</button></div>` : "")
+    + (showAll && ds.length > ds.filter(d => d.usable).length ? '<div class="muted"><button class="link" id="showAll">Hide internal disks</button></div>' : "");
+  const sa = $("showAll"); if (sa) sa.onclick = () => { showAll = !showAll; loadDisks(); };
+  $("diskHint").textContent = ds.some(fits) ? "Only USB and removable disks can be picked. The disk your system runs from is never offered."
+                                            : "Plug in a USB stick, then press Refresh.";
+  document.querySelectorAll('input[name=disk]').forEach(r => r.addEventListener("change", () => pickDisk(r.value, ds)));
+  if (disk) pickDisk(disk, ds);
+  else { $("s3").classList.add("off"); }
+}
+function pickDisk(id, ds) {
+  disk = id;
+  const d = ds.find(x => x.id === id);
+  document.querySelectorAll("#disks label.opt").forEach(l => l.classList.toggle("sel", l.dataset.id === id));
+  $("warnText").innerHTML = `Everything on <b>${esc(d.name)} (${esc(d.model)}, ${human(d.size)})</b> will be erased${d.mounts ? `, including ${esc(d.mounts)}` : ""}.`;
+  $("s3").classList.remove("off");
+  checkConfirm();
+}
+$("refreshDisks").onclick = loadDisks;
+function checkConfirm() { $("write").disabled = !(disk && image && $("confirm").value.trim() === "ERASE"); }
+$("confirm").addEventListener("input", checkConfirm);
+$("write").onclick = async () => {
+  try { await call("/api/write", { image, disk, confirm: $("confirm").value.trim() }); mode = "write"; $("confirm").value = ""; checkConfirm(); showProgress(); }
+  catch (e) { alert(e.message); }
+};
+$("cancel").onclick = () => call("/api/cancel", {}).catch(() => {});
+
+function showProgress() {
+  $("prog").hidden = false; $("result").textContent = ""; $("result").className = "result";
+  ["s1", "s2", "s3"].forEach(s => $(s).classList.add("off"));
+  $("prog").scrollIntoView({ behavior: "smooth" });
+}
+function eta(st) {
+  if (!st.speed || !st.total) return "";
+  const s = Math.max(0, (st.total - st.done) / st.speed);
+  return ` · ${human(st.speed)}/s · ${s > 90 ? Math.round(s / 60) + " min" : Math.round(s) + " s"} left`;
+}
+async function poll() {
+  let st;
+  try { st = await call("/api/status"); } catch (e) { setTimeout(poll, 2000); return; }
+  if (st.running || st.finished) {
+    $("prog").hidden = false;
+    $("stage").textContent = st.stage || "Working";
+    const pct = st.total ? Math.min(100, 100 * st.done / st.total) : 0;
+    $("bar").classList.toggle("indef", st.running && !st.total);
+    $("bar").firstElementChild.style.width = st.total ? pct.toFixed(1) + "%" : (st.finished ? "100%" : "");
+    $("nums").textContent = st.total ? `${human(st.done)} of ${human(st.total)} (${pct.toFixed(0)}%)${st.running ? eta(st) : ""}` : "";
+    const lg = $("log"), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 5;
+    lg.textContent = (st.log || []).join("\n");
+    if (atEnd) lg.scrollTop = lg.scrollHeight;
+    $("cancel").hidden = !st.running || (st.stage || "").startsWith("Building");
+    if (st.finished && mode) {
+      const m = mode; mode = null;
+      ["s1", "s2"].forEach(s => $(s).classList.remove("off"));
+      if (st.error) {
+        $("result").className = "result bad"; $("result").textContent = st.error;
+        if (m === "write") $("s3").classList.remove("off");
+      } else if (m === "prepare") {
+        image = st.result; imageSize = 0;
+        try { imageSize = (await call("/api/checkiso", { path: image })).size; } catch (e) {}
+        $("result").className = "result ok";
+        $("result").textContent = `Ready: ${image} (${human(imageSize)}). Now choose the USB stick.`;
+        $("s2").classList.remove("off"); loadDisks();
+        $("s2").scrollIntoView({ behavior: "smooth" });
+      } else {
+        $("result").className = "result ok";
+        $("result").textContent = "Done. The stick is written and verified; you can unplug it and boot from it.";
+        $("s3").classList.remove("off");
+        loadDisks();
+      }
+    }
+  }
+  setTimeout(poll, st.running ? 500 : 1500);
+}
+
+(async () => {
+  try { info = await call("/api/info"); $("ver").textContent = "v" + info.version + " · " + (info.os === "windows" ? "Windows" : "Linux"); } catch (e) {}
+  loadSources(); poll();
+  setInterval(() => { if (!$("s2").classList.contains("off") && !mode) loadDisks(); }, 5000);
+})();
+</script>
+</body>
+</html>

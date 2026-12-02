@@ -1,0 +1,70 @@
+name: Build and release
+
+# Builds the Linux and Windows apps on every push (downloadable from the run's artifacts).
+# Run it by hand (Actions -> Build and release -> Run workflow) with a version to publish a release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.0.1 (leave empty to only build)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Vet
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          v=${VERSION:-$(sed -n 's/^var version = "\(.*\)"/\1/p' main.go)-dev+${GITHUB_SHA::7}}
+          ld="-s -w -X main.version=$v"
+          mkdir -p dist/linux/alg-usb-builder dist/windows/alg-usb-builder
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$ld" -o dist/linux/alg-usb-builder/alg-usb-builder .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$ld -H windowsgui" -o dist/windows/alg-usb-builder/alg-usb-builder.exe .
+          cp install.sh alg-usb-builder.svg README.md dist/linux/alg-usb-builder/
+          cp README.md dist/windows/alg-usb-builder/
+          (cd dist/linux && zip -qr ../alg-usb-builder-$v-linux-x86_64.zip alg-usb-builder)
+          (cd dist/windows && zip -qr ../alg-usb-builder-$v-windows-x64.zip alg-usb-builder)
+          (cd dist && sha256sum *.zip > SHA256SUMS && cat SHA256SUMS)
+          echo "V=$v" >> "$GITHUB_ENV"
+      - name: Smoke test (Linux)
+        run: |
+          ./dist/linux/alg-usb-builder/alg-usb-builder --version
+          ./dist/linux/alg-usb-builder/alg-usb-builder --no-browser --port 8765 > out.txt &
+          sleep 2
+          tok=$(grep -o 't=[0-9a-f]*' out.txt | cut -c3-)
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/info)" = 403
+          curl -sf -H "X-Token: $tok" http://127.0.0.1:8765/api/info
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alg-usb-builder-${{ env.V }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+      - name: Release
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Unzip and run: \`alg-usb-builder.exe\` on Windows 10/11, \`./install.sh\` or \`./alg-usb-builder\` on Linux."
+            echo
+            echo '```'; cat dist/SHA256SUMS; echo '```'
+          } > notes.md
+          gh release create "v$V" dist/*.zip dist/SHA256SUMS --title "ALG USB Builder $V" --notes-file notes.md --target "$GITHUB_SHA"
