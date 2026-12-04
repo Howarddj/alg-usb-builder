@@ -1,0 +1,60 @@
+21:33:28 	root (0)
+21:33:28 	unknown (961)
+21:33:28 	unknown (110)
+21:33:28 	unknown (1000)
+21:33:28 	unknown (963)
+21:33:28 	unknown (967)
+21:33:28 	unknown (966)
+21:33:28 	tss (971)
+21:33:28 	unknown (34)
+21:33:28 	unknown (32)
+21:33:28 	systemd-imds (977)
+21:33:28 	systemd-timesync (972)
+21:33:28 Number of gids 21
+21:33:28 	root (0)
+21:33:28 	uuidd (970)
+21:33:28 	unknown (40)
+21:33:28 	network (90)
+21:33:28 	unknown (110)
+21:33:28 	unknown (102)
+21:33:28 	unknown (1000)
+21:33:28 	ftp (11)
+21:33:28 	tty (5)
+21:33:28 	dbus (81)
+21:33:28 	utmp (996)
+21:33:28 	unknown (963)
+21:33:28 	games (50)
+21:33:28 	unknown (967)
+21:33:28 	unknown (966)
+21:33:28 	tss (971)
+21:33:28 	unknown (34)
+21:33:28 	unknown (32)
+21:33:28 	systemd-imds (977)
+21:33:28 	systemd-timesync (972)
+21:33:28 	systemd-journal (981)
+21:33:28 [mkarchiso] INFO: Creating checksum file for self-test...
+21:33:30 [mkarchiso] INFO: Done!
+21:33:30 [mkarchiso] INFO: Creating ISO image...
+21:33:30 Writing the ISO file
+21:33:30 xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+21:33:30 xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1796419191
+21:33:30 Drive current: -outdev 'stdio:/var/tmp/arch-usb-build/out/archlinux-xfce-2026.12.04-x86_64.iso'
+21:33:30 Media current: stdio file, overwriteable
+21:33:30 Media status : is blank
+21:33:30 Media summary: 0 sessions, 0 data blocks, 0 data, 97.1g free
+21:33:30 Added to ISO image: directory '/'='/var/tmp/arch-usb-build/w/iso'
+21:33:30 xorriso : UPDATE :     109 files added in 1 seconds
+21:33:30 xorriso : UPDATE :     109 files added in 1 seconds
+21:33:30 xorriso : NOTE : Copying to System Area: 432 bytes from file '/var/tmp/arch-usb-build/w/iso/boot/syslinux/isohdpfx.bin'
+21:33:30 libisofs: NOTE : Automatically adjusted MBR geometry to 1015/98/32
+21:33:30 libisofs: NOTE : Aligned image size to cylinder size by 772 blocks
+21:33:30 xorriso : UPDATE :  7.97% done
+21:33:31 xorriso : UPDATE :  50.79% done
+21:33:32 ISO image produced: 851584 sectors
+21:33:32 Written to medium : 851584 sectors at LBA 0
+21:33:32 Writing to 'stdio:/var/tmp/arch-usb-build/out/archlinux-xfce-2026.12.04-x86_64.iso' completed successfully.
+21:33:32 [mkarchiso] INFO: Done!
+21:33:32 1.7G	/var/tmp/arch-usb-build/out/archlinux-xfce-2026.12.04-x86_64.iso
+21:33:32 Saving archlinux-xfce-2026.12.04-x86_64.iso
+21:34:02 Built archlinux-xfce-2026.12.04-x86_64.iso (1.7 GB) in 14m21s
+ISO: /home/runner/work/alg-usb-builder/alg-usb-builder/cache/alg-usb-builder/isos/archlinux-xfce-2026.12.04-x86_64.iso

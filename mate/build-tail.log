@@ -1,0 +1,60 @@
+21:38:17 Number of ids (unique uids + gids) 21
+21:38:17 Number of uids 11
+21:38:17 	root (0)
+21:38:17 	unknown (962)
+21:38:17 	unknown (110)
+21:38:17 	unknown (1000)
+21:38:17 	unknown (964)
+21:38:17 	unknown (967)
+21:38:17 	tss (971)
+21:38:17 	unknown (34)
+21:38:17 	unknown (32)
+21:38:17 	systemd-imds (977)
+21:38:17 	systemd-timesync (972)
+21:38:17 Number of gids 20
+21:38:17 	root (0)
+21:38:17 	uuidd (970)
+21:38:17 	unknown (40)
+21:38:17 	network (90)
+21:38:17 	unknown (110)
+21:38:17 	unknown (102)
+21:38:17 	unknown (1000)
+21:38:17 	ftp (11)
+21:38:17 	tty (5)
+21:38:17 	dbus (81)
+21:38:17 	utmp (996)
+21:38:17 	unknown (964)
+21:38:17 	games (50)
+21:38:17 	unknown (967)
+21:38:17 	tss (971)
+21:38:17 	unknown (34)
+21:38:17 	unknown (32)
+21:38:17 	systemd-imds (977)
+21:38:17 	systemd-timesync (972)
+21:38:17 	systemd-journal (981)
+21:38:17 [mkarchiso] INFO: Creating checksum file for self-test...
+21:38:20 [mkarchiso] INFO: Done!
+21:38:20 [mkarchiso] INFO: Creating ISO image...
+21:38:20 Writing the ISO file
+21:38:20 xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+21:38:20 xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1796419157
+21:38:20 Drive current: -outdev 'stdio:/var/tmp/arch-usb-build/out/archlinux-mate-2026.12.04-x86_64.iso'
+21:38:20 Media current: stdio file, overwriteable
+21:38:20 Media status : is blank
+21:38:20 Media summary: 0 sessions, 0 data blocks, 0 data, 95.6g free
+21:38:20 Added to ISO image: directory '/'='/var/tmp/arch-usb-build/w/iso'
+21:38:20 xorriso : UPDATE :     109 files added in 1 seconds
+21:38:20 xorriso : UPDATE :     109 files added in 1 seconds
+21:38:20 xorriso : NOTE : Copying to System Area: 432 bytes from file '/var/tmp/arch-usb-build/w/iso/boot/syslinux/isohdpfx.bin'
+21:38:20 libisofs: NOTE : Automatically adjusted MBR geometry to 1023/113/32
+21:38:20 libisofs: NOTE : Aligned image size to cylinder size by 552 blocks
+21:38:20 xorriso : UPDATE : Thank you for being patient. Working since 0 seconds.
+21:38:21 xorriso : UPDATE :  90.10% done
+21:38:22 ISO image produced: 980616 sectors
+21:38:22 Written to medium : 980616 sectors at LBA 0
+21:38:22 Writing to 'stdio:/var/tmp/arch-usb-build/out/archlinux-mate-2026.12.04-x86_64.iso' completed successfully.
+21:38:22 [mkarchiso] INFO: Done!
+21:38:22 1.9G	/var/tmp/arch-usb-build/out/archlinux-mate-2026.12.04-x86_64.iso
+21:38:22 Saving archlinux-mate-2026.12.04-x86_64.iso
+21:38:44 Built archlinux-mate-2026.12.04-x86_64.iso (2.0 GB) in 19m35s
+ISO: /home/runner/work/alg-usb-builder/alg-usb-builder/cache/alg-usb-builder/isos/archlinux-mate-2026.12.04-x86_64.iso

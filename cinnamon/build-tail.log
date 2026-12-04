@@ -1,0 +1,60 @@
+21:36:43 	unknown (961)
+21:36:43 	unknown (110)
+21:36:43 	unknown (1000)
+21:36:43 	unknown (963)
+21:36:43 	unknown (967)
+21:36:43 	unknown (966)
+21:36:43 	tss (971)
+21:36:43 	unknown (34)
+21:36:43 	unknown (32)
+21:36:43 	systemd-imds (977)
+21:36:43 	systemd-timesync (972)
+21:36:43 Number of gids 21
+21:36:43 	root (0)
+21:36:43 	uuidd (970)
+21:36:43 	unknown (40)
+21:36:43 	network (90)
+21:36:43 	unknown (110)
+21:36:43 	unknown (102)
+21:36:43 	unknown (1000)
+21:36:43 	ftp (11)
+21:36:43 	tty (5)
+21:36:43 	dbus (81)
+21:36:43 	utmp (996)
+21:36:43 	unknown (963)
+21:36:43 	games (50)
+21:36:43 	unknown (967)
+21:36:43 	unknown (966)
+21:36:43 	tss (971)
+21:36:43 	unknown (34)
+21:36:43 	unknown (32)
+21:36:43 	systemd-imds (977)
+21:36:43 	systemd-timesync (972)
+21:36:43 	systemd-journal (981)
+21:36:44 [mkarchiso] INFO: Creating checksum file for self-test...
+21:36:46 [mkarchiso] INFO: Done!
+21:36:46 [mkarchiso] INFO: Creating ISO image...
+21:36:46 Writing the ISO file
+21:36:46 xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+21:36:46 xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1796419268
+21:36:46 Drive current: -outdev 'stdio:/var/tmp/arch-usb-build/out/archlinux-cinnamon-2026.12.04-x86_64.iso'
+21:36:46 Media current: stdio file, overwriteable
+21:36:46 Media status : is blank
+21:36:46 Media summary: 0 sessions, 0 data blocks, 0 data, 96.3g free
+21:36:46 xorriso : WARNING : -volid text is too long for Joliet (18 > 16)
+21:36:46 Added to ISO image: directory '/'='/var/tmp/arch-usb-build/w/iso'
+21:36:46 xorriso : UPDATE :     109 files added in 1 seconds
+21:36:46 xorriso : UPDATE :     109 files added in 1 seconds
+21:36:46 xorriso : NOTE : Copying to System Area: 432 bytes from file '/var/tmp/arch-usb-build/w/iso/boot/syslinux/isohdpfx.bin'
+21:36:46 libisofs: NOTE : Automatically adjusted MBR geometry to 1024/106/32
+21:36:46 libisofs: NOTE : Aligned image size to cylinder size by 680 blocks
+21:36:46 xorriso : UPDATE :  7.41% done
+21:36:47 xorriso : UPDATE :  83.47% done
+21:36:48 ISO image produced: 924176 sectors
+21:36:48 Written to medium : 924176 sectors at LBA 0
+21:36:48 Writing to 'stdio:/var/tmp/arch-usb-build/out/archlinux-cinnamon-2026.12.04-x86_64.iso' completed successfully.
+21:36:48 [mkarchiso] INFO: Done!
+21:36:48 1.8G	/var/tmp/arch-usb-build/out/archlinux-cinnamon-2026.12.04-x86_64.iso
+21:36:48 Saving archlinux-cinnamon-2026.12.04-x86_64.iso
+21:37:25 Built archlinux-cinnamon-2026.12.04-x86_64.iso (1.9 GB) in 16m28s
+ISO: /home/runner/work/alg-usb-builder/alg-usb-builder/cache/alg-usb-builder/isos/archlinux-cinnamon-2026.12.04-x86_64.iso
