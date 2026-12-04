@@ -9,7 +9,7 @@ cat > "$HOME/.local/share/applications/alg-usb-builder.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=ALG USB Builder
-Comment=Make a bootable USB stick for Arch Linux or Arch Linux GUI
+Comment=Build an Arch Linux ISO in the flavour you choose and write it to a USB stick
 Exec=$HOME/.local/bin/alg-usb-builder
 Icon=alg-usb-builder
 Terminal=false

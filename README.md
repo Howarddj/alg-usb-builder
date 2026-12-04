@@ -1,17 +1,40 @@
 # ALG USB Builder
 
-Makes a bootable USB stick for **Arch Linux** or an **Arch Linux GUI (ALG)** edition, on **Linux** and **Windows**.
+Makes a bootable Arch Linux USB stick on **Linux** and **Windows**. It builds the ISO when you make the stick,
+from that day's Arch Linux packages, in the flavour you choose.
 
 1. **Choose what to put on the stick**
-   - *Arch Linux (official installer)*: the latest monthly ISO from the official mirror.
-   - *ALG Plasma / GNOME / Xfce*: the latest ISO published by the *Build ISO* workflow in
-     [Howarddj/alg-plasma](https://github.com/Howarddj/alg-plasma), [alg-gnome](https://github.com/Howarddj/alg-gnome)
-     and [alg-xfce](https://github.com/Howarddj/alg-xfce). Releases over 2 GiB come in parts; the app joins them.
-   - *Build ALG … on this computer* (Arch Linux only): clones the edition and runs its `buildiso` with today's packages.
-   - *An ISO file on this computer*.
+   - **Build Arch Linux now**, in one of these flavours:
 
-   Downloads resume if the connection drops and are checked against the published SHA-256 before use.
-   They're kept in `~/.cache/alg-usb-builder` (Linux) or `%LOCALAPPDATA%\alg-usb-builder` (Windows).
+     | Flavour | What you get | ISO |
+     |---|---|---|
+     | Arch Linux | the standard ISO: a text console with `archinstall` | ~1.3 GB |
+     | KDE Plasma | live Plasma desktop | ~2.1 GB |
+     | GNOME | live GNOME desktop | ~1.9 GB |
+     | Xfce | live Xfce desktop | ~1.7 GB |
+     | Cinnamon | live Cinnamon desktop | ~1.9 GB |
+     | MATE | live MATE desktop | ~2.0 GB |
+     | LXQt | live LXQt desktop | ~1.8 GB |
+
+     Every flavour starts from archiso's own `releng` profile, the one the official ISO is built from. The desktop
+     flavours add the desktop, Firefox, GParted and NetworkManager, log in automatically as the live user `arch`
+     (no password, sudo allowed) and have an **Install Arch Linux** icon that runs `archinstall` in a terminal.
+     Options: the NVIDIA driver (`nvidia-open`) and any extra packages from the Arch repos.
+
+     Building takes 10–30 minutes and needs Arch Linux to run in. The app uses one of these:
+
+     | Where it builds | On | Notes |
+     |---|---|---|
+     | This Arch Linux system | Arch | runs `mkarchiso` as root (password prompt); installs archiso if needed, which runs `pacman -Syu` |
+     | Docker or Podman | any Linux, Windows (Docker Desktop) | a fresh `archlinux` container each time; packages are cached in a Docker volume |
+     | Arch Linux on WSL | Windows | `wsl --install archlinux` once; the app updates it before building |
+
+     It needs about 15 GB free where it builds. Finished ISOs stay in the app's cache, so the same flavour can be
+     written again without rebuilding (*Use the one built …*).
+   - **Download the official ISO**: the latest monthly release from the Arch mirror, checked against its SHA-256.
+   - **Use an ISO file** you already have.
+
+   Files are kept in `~/.cache/alg-usb-builder` (Linux) or `%LOCALAPPDATA%\alg-usb-builder` (Windows).
 2. **Choose the USB stick.** Only USB and removable disks are offered, and never the disk your system runs from.
 3. **Write.** Type `ERASE` to confirm. The stick is unmounted, written, then read back and compared with the image.
 
@@ -50,6 +73,16 @@ Go 1.22 or newer, standard library only:
 go build -trimpath -ldflags "-s -w" -o alg-usb-builder .
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o alg-usb-builder.exe .
 ```
+
+## Building from the command line
+
+```sh
+alg-usb-builder --build plasma [--engine native|docker|podman|wsl] [--nvidia] [--extra "htop git"]
+```
+
+The *Test ISO builds* workflow uses this to build every flavour and boot it in QEMU (on demand, and monthly the day
+after Arch's ISO release, which catches renamed packages early). The build itself is `build/build.sh`, which can
+also be run by hand as root on Arch: `build.sh --flavour gnome --out ~/isos`.
 
 ## Releasing
 

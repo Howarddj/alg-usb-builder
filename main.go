@@ -1,4 +1,4 @@
-// ALG USB Builder: makes a bootable USB stick for Arch Linux or an Arch Linux GUI (ALG) edition.
+// ALG USB Builder: makes a bootable Arch Linux USB stick, building the ISO in the chosen flavour.
 // Runs on Linux and Windows. The interface is a local web page shown in an app window
 // (Edge/Chromium --app) or the default browser; it is served on 127.0.0.1 only and every
 // API call needs a per-launch secret token.
@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-var version = "1.1.0"
+var version = "1.2.0"
 
 //go:embed ui/*
 var uiFiles embed.FS
