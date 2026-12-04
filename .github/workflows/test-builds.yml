@@ -1,0 +1,80 @@
+name: Test ISO builds
+
+# Builds every flavour exactly as the app does (its --build mode, Docker engine), then boots each
+# ISO in QEMU and takes screenshots, so a broken flavour shows up before a release.
+on:
+  workflow_dispatch:
+    inputs:
+      flavours:
+        description: 'Flavours to test (JSON list)'
+        default: '["official","plasma","gnome","xfce","cinnamon","mate","lxqt"]'
+  push:
+    branches: [build-at-usb-time]
+  schedule:
+    - cron: '23 5 3 * *' # monthly, the day after Arch's ISO release: catches renamed packages
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        flavour: ${{ fromJSON(inputs.flavours || '["official","plasma","gnome","xfce","cinnamon","mate","lxqt"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+      - name: Build the app
+        run: go build -o alg-usb-builder .
+      - name: Build the ${{ matrix.flavour }} ISO
+        run: |
+          mkdir -p cache
+          start=$(date +%s)
+          XDG_CACHE_HOME=$PWD/cache ./alg-usb-builder --build ${{ matrix.flavour }} --engine docker 2>&1 | tee build.log
+          iso=$(ls cache/alg-usb-builder/isos/*.iso)
+          echo "ISO=$iso" >> "$GITHUB_ENV"
+          echo "### ${{ matrix.flavour }}: $(basename "$iso"), $(du -h "$iso" | cut -f1), built in $(( ($(date +%s) - start) / 60 )) min" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^[0-9:]+ (archiso|Not in the Arch|linux )" build.log | head -5 >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Boot it in QEMU and take screenshots
+        run: |
+          sudo apt-get install -y -qq qemu-system-x86 ovmf >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          accel="-machine accel=kvm:tcg"
+          mkdir -p shots
+          snap() { # $1 = socket, $2 = file
+            printf 'screendump %s -f png\n' "$PWD/shots/$2" | sudo socat - "UNIX-CONNECT:$1" >/dev/null 2>&1 || \
+            printf 'screendump %s -f png\n' "$PWD/shots/$2" | socat - "UNIX-CONNECT:$1" >/dev/null 2>&1 || true
+          }
+          sudo apt-get install -y -qq socat >/dev/null
+          # BIOS: just the boot menu
+          qemu-system-x86_64 $accel -m 2048 -cdrom "$ISO" -boot d -vga std -display none \
+            -monitor unix:/tmp/bios.sock,server,nowait &
+          sleep 15; snap /tmp/bios.sock 0-bios-menu.png; kill %1 || true
+          # UEFI: boot all the way
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/vars.fd
+          qemu-system-x86_64 $accel -m 4096 -smp 2 -vga virtio -display none \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=/tmp/vars.fd \
+            -cdrom "$ISO" -boot d -nic user,model=virtio-net-pci \
+            -monitor unix:/tmp/uefi.sock,server,nowait &
+          for t in 20 60 120 200 300; do
+            sleep $(( t - ${prev:-0} )); prev=$t
+            snap /tmp/uefi.sock "uefi-${t}s.png"
+          done
+          kill %1 || true
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.flavour }}
+          path: |
+            shots/
+            build.log
+          retention-days: 14

@@ -215,12 +215,32 @@ func openWindow(url string) {
 	hidden("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
 }
 
-func canBuildLocally() bool { return false }
-
-func buildLocally(ed Edition, cancel chan struct{}) (string, error) {
-	return "", errors.New("building an ALG ISO needs Arch Linux; download a ready-made one instead")
-}
-
 func hideChildWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}
+
+var getDiskFreeSpaceExW = syscall.NewLazyDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW")
+
+func freeSpace(dir string) int64 {
+	p, _ := syscall.UTF16PtrFromString(dir)
+	var free uint64
+	if ok, _, _ := getDiskFreeSpaceExW.Call(uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&free)), 0, 0); ok == 0 {
+		return -1
+	}
+	return int64(free)
+}
+
+// hasWSLArch reports whether an "archlinux" WSL distribution is installed. wsl.exe -l prints UTF-16.
+func hasWSLArch() bool {
+	out, err := hidden("wsl.exe", "-l", "-q").Output()
+	if err != nil {
+		return false
+	}
+	s := strings.ReplaceAll(string(out), "\x00", "")
+	for _, l := range strings.Split(s, "\n") {
+		if strings.EqualFold(strings.TrimSpace(l), "archlinux") {
+			return true
+		}
+	}
+	return false
 }

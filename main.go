@@ -153,6 +153,10 @@ func main() {
 	handoff := flag.Bool("handoff", false, "internal: started by an update; the old window moves over to this instance")
 	port := flag.Int("port", 0, "port to listen on (default: random)")
 	showVersion := flag.Bool("version", false, "print the version")
+	cliBuild := flag.String("build", "", "build this flavour's ISO without the window (official, plasma, gnome, xfce, cinnamon, mate, lxqt)")
+	cliEngine := flag.String("engine", "auto", "with --build: native, docker, podman, wsl or auto")
+	cliNvidia := flag.Bool("nvidia", false, "with --build: add the NVIDIA driver (nvidia-open)")
+	cliExtra := flag.String("extra", "", "with --build: extra packages, space-separated")
 	flag.Parse()
 
 	if *showVersion {
@@ -161,6 +165,18 @@ func main() {
 	}
 	if *writeHelper {
 		os.Exit(runWriteHelper(*hIso, *hDev))
+	}
+	if *cliBuild != "" {
+		log.SetOutput(os.Stdout)
+		log.SetFlags(log.Ltime)
+		cancel, _ := job.start("Building")
+		iso, err := buildISO(BuildRequest{Flavour: *cliBuild, Engine: *cliEngine, NVIDIA: *cliNvidia, Extra: *cliExtra}, cancel)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "build failed:", err)
+			os.Exit(1)
+		}
+		fmt.Println("ISO:", iso)
+		return
 	}
 	os.MkdirAll(cacheDir(), 0o755)
 	loadSettings()
@@ -195,8 +211,7 @@ func main() {
 		http.FileServer(http.FS(ui)).ServeHTTP(w, r)
 	})
 	mux.HandleFunc("/api/info", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return map[string]any{"version": version, "os": runtime.GOOS, "canBuild": canBuildLocally(),
-			"cache": cacheDir(), "editions": editions}, nil
+		return map[string]any{"version": version, "os": runtime.GOOS, "cache": cacheDir(), "flavours": flavours}, nil
 	}))
 	mux.HandleFunc("/api/status", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		lastSeenMu.Lock()
@@ -210,6 +225,38 @@ func main() {
 	}))
 	mux.HandleFunc("/api/sources", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return listSources(), nil
+	}))
+	mux.HandleFunc("/api/flavours", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		type fl struct {
+			Flavour
+			Last *BuildInfo `json:"last"`
+		}
+		var out []fl
+		for _, f := range flavours {
+			out = append(out, fl{f, lastBuild(f.ID)})
+		}
+		return out, nil
+	}))
+	mux.HandleFunc("/api/engines", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		return map[string]any{"engines": listEngines(), "help": noEngineHelp()}, nil
+	}))
+	mux.HandleFunc("/api/build", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var req BuildRequest
+		if err := readJSON(r, &req); err != nil {
+			return nil, err
+		}
+		if err := req.validate(); err != nil {
+			return nil, err
+		}
+		cancel, err := job.start("Building")
+		if err != nil {
+			return nil, err
+		}
+		go func() {
+			iso, err := buildISO(req, cancel)
+			job.finish(iso, err)
+		}()
+		return "started", nil
 	}))
 	mux.HandleFunc("/api/disks", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return listDisks()

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,22 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 )
-
-type Edition struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Repo string `json:"repo"`
-}
-
-var editions = []Edition{
-	{"alg-plasma", "ALG Plasma (KDE)", "Howarddj/alg-plasma"},
-	{"alg-gnome", "ALG GNOME", "Howarddj/alg-gnome"},
-	{"alg-xfce", "ALG Xfce", "Howarddj/alg-xfce"},
-}
 
 var archMirror = envOr("ALG_ARCH_MIRROR", "https://geo.mirror.pkgbuild.com/iso/latest/")
 var githubAPI = envOr("ALG_GITHUB_API", "https://api.github.com")
@@ -44,7 +30,7 @@ var client = &http.Client{Timeout: 0, Transport: &http.Transport{Proxy: http.Pro
 
 // A Source is something the UI can offer in step 1.
 type Source struct {
-	ID      string `json:"id"` // "arch", "release:alg-plasma", "build:alg-plasma"
+	ID      string `json:"id"` // "arch" or "local" (builds are offered separately)
 	Title   string `json:"title"`
 	Version string `json:"version"` // e.g. 2026.12.01
 	Size    int64  `json:"size"`
@@ -91,61 +77,6 @@ func archPlan() (*plan, error) {
 	return nil, errors.New("no ISO listed in the Arch mirror's sha256sums.txt")
 }
 
-// ---------- ALG edition from the fork's GitHub releases ----------
-
-func releasePlan(ed Edition) (*plan, error) {
-	req, _ := http.NewRequest("GET", githubAPI+"/repos/"+ed.Repo+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 404 {
-		return nil, fmt.Errorf("no ISO published yet in %s (run its Build ISO workflow)", ed.Repo)
-	}
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("GitHub: %s", resp.Status)
-	}
-	var rel struct {
-		Assets []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-			Size int64  `json:"size"`
-		} `json:"assets"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return nil, err
-	}
-	p := &plan{}
-	var shaURL string
-	for _, a := range rel.Assets {
-		switch {
-		case strings.HasSuffix(a.Name, ".iso.sha256"):
-			shaURL = a.URL
-			p.Name = strings.TrimSuffix(a.Name, ".sha256")
-		case strings.HasSuffix(a.Name, ".iso") || strings.Contains(a.Name, ".iso.part"):
-			p.Parts = append(p.Parts, file{a.Name, a.URL, a.Size})
-		}
-	}
-	if len(p.Parts) == 0 || shaURL == "" {
-		return nil, fmt.Errorf("the latest release of %s has no ISO and checksum", ed.Repo)
-	}
-	sort.Slice(p.Parts, func(i, j int) bool { return p.Parts[i].Name < p.Parts[j].Name })
-	r2, err := client.Get(shaURL)
-	if err != nil {
-		return nil, err
-	}
-	defer r2.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(r2.Body, 4096))
-	f := strings.Fields(string(b))
-	if len(f) == 0 || len(f[0]) != 64 {
-		return nil, errors.New("bad checksum file in the release")
-	}
-	p.SHA256 = f[0]
-	return p, nil
-}
-
 func (p *plan) size() (n int64) {
 	for _, f := range p.Parts {
 		n += f.Size
@@ -166,23 +97,6 @@ func listSources() []Source {
 		s.Cached = cachedVerified(p)
 	}
 	out = append(out, s)
-	for _, ed := range editions {
-		s := Source{ID: "release:" + ed.ID, Title: ed.Name}
-		if p, err := releasePlan(ed); err != nil {
-			s.Note = err.Error()
-		} else {
-			s.OK, s.Version, s.Size = true, versionRe.FindString(p.Name), p.size()
-			s.Note = "Live desktop with the Calamares installer, built from github.com/" + ed.Repo + "."
-			s.Cached = cachedVerified(p)
-		}
-		out = append(out, s)
-	}
-	if canBuildLocally() {
-		for _, ed := range editions {
-			out = append(out, Source{ID: "build:" + ed.ID, Title: "Build " + ed.Name + " on this computer", OK: true,
-				Note: "Builds the ISO here with today's Arch packages (needs about 15 GB free and your password)."})
-		}
-	}
 	out = append(out, Source{ID: "local", Title: "An ISO file on this computer", OK: true})
 	return out
 }
@@ -213,22 +127,7 @@ func prepareImage(source, path string, cancel chan struct{}) (string, error) {
 			return "", err
 		}
 		return download(p, cancel)
-	case strings.HasPrefix(source, "release:"):
-		for _, ed := range editions {
-			if source == "release:"+ed.ID {
-				p, err := releasePlan(ed)
-				if err != nil {
-					return "", err
-				}
-				return download(p, cancel)
-			}
-		}
-	case strings.HasPrefix(source, "build:"):
-		for _, ed := range editions {
-			if source == "build:"+ed.ID {
-				return buildLocally(ed, cancel)
-			}
-		}
+
 	}
 	return "", fmt.Errorf("unknown source %q", source)
 }

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 )
 
 type lsblkDev struct {
@@ -232,102 +231,14 @@ func openWindow(url string) {
 	fmt.Println("Open this address in your browser:", url)
 }
 
-func canBuildLocally() bool {
-	for _, b := range []string{"pacman", "pkexec", "git"} {
-		if _, err := exec.LookPath(b); err != nil {
-			return false
-		}
-	}
-	return true
-}
-
-func buildLocally(ed Edition, cancel chan struct{}) (string, error) {
-	src := filepath.Join(cacheDir(), "src", ed.ID)
-	var st syscall.Statfs_t
-	os.MkdirAll(filepath.Dir(src), 0o755)
-	if syscall.Statfs(filepath.Dir(src), &st) == nil {
-		if free := int64(st.Bavail) * int64(st.Bsize); free < 15e9 {
-			return "", fmt.Errorf("only %s free in %s; building needs about 15 GB", human(free), filepath.Dir(src))
-		}
-	}
-	run := func(name string, args ...string) error {
-		cmd := exec.Command(name, args...)
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-		out, err := cmd.CombinedOutput()
-		for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			if l != "" {
-				job.logf("%s", l)
-			}
-		}
-		return err
-	}
-	url := "https://github.com/" + ed.Repo
-	if _, err := os.Stat(filepath.Join(src, ".git")); err == nil {
-		job.setStage("Updating "+ed.Repo, 0)
-		if err := run("git", "-C", src, "pull", "--ff-only"); err != nil {
-			return "", fmt.Errorf("git pull failed: %v", err)
-		}
-	} else {
-		job.setStage("Downloading "+ed.Repo, 0)
-		if err := run("git", "clone", "--depth", "1", url, src); err != nil {
-			return "", fmt.Errorf("git clone failed: %v", err)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(src, "buildiso")); err != nil {
-		return "", fmt.Errorf("%s has no buildiso script", ed.Repo)
-	}
-	job.setStage("Building "+ed.Name+" (asks for your password; takes 20-60 minutes)", 0)
-	script := fmt.Sprintf(`cd %q && ALG_DROP_MISSING=1 ./buildiso </dev/null; rc=$?; chown -R %d:%d out packages.x86_64 2>/dev/null; exit $rc`,
-		src, os.Getuid(), os.Getgid())
-	cmd := exec.Command("pkexec", "/bin/bash", "-c", script)
-	pipe, _ := cmd.StdoutPipe()
-	cmd.Stderr = cmd.Stdout
-	if err := cmd.Start(); err != nil {
-		return "", err
-	}
-	sc := bufio.NewScanner(pipe)
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
-	for sc.Scan() {
-		l := strings.TrimSpace(stripANSI(sc.Text()))
-		if l != "" {
-			job.logf("%s", l)
-		}
-	}
-	if err := cmd.Wait(); err != nil {
-		if ee, ok := err.(*exec.ExitError); ok && (ee.ExitCode() == 126 || ee.ExitCode() == 127) {
-			return "", errors.New("the password prompt was dismissed")
-		}
-		return "", fmt.Errorf("the build failed (%v); see the log", err)
-	}
-	isos, _ := filepath.Glob(filepath.Join(src, "out", ed.ID+"-*.iso"))
-	var newest string
-	var nt time.Time
-	for _, p := range isos {
-		if fi, err := os.Stat(p); err == nil && fi.ModTime().After(nt) {
-			newest, nt = p, fi.ModTime()
-		}
-	}
-	if newest == "" {
-		return "", errors.New("the build finished but no ISO was found in out/")
-	}
-	job.logf("Built %s", newest)
-	return newest, nil
-}
-
-func stripANSI(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && (s[j] < '@' || s[j] > '~') {
-				j++
-			}
-			i = j
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
-}
-
 func hideChildWindow(c *exec.Cmd) {}
+
+func freeSpace(dir string) int64 {
+	var st syscall.Statfs_t
+	if syscall.Statfs(dir, &st) != nil {
+		return -1
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}
+
+func hasWSLArch() bool { return false }
