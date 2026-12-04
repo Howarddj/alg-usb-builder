@@ -64,6 +64,20 @@
   .result.ok { color: var(--ok); } .result.bad { color: var(--danger); }
   .confirm { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .confirm input { max-width: 160px; font-family: var(--mono); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button { border-radius: 18px; padding: 6px 14px; }
+  .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .fl { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex;
+        flex-direction: column; gap: 3px; background: var(--card); text-align: left; font: inherit; color: var(--text); }
+  .fl:hover { border-color: var(--accent); }
+  .fl.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .fl .d { color: var(--muted); font-size: 13px; }
+  .fl .s { color: var(--muted); font-size: 12px; margin-top: auto; padding-top: 4px; }
+  .opts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; margin-top: 14px; }
+  .opts label { font-size: 14px; }
+  select { font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .hint { color: var(--muted); font-size: 13px; grid-column: 2; margin-top: -6px; }
   header .hdr { margin-left: auto; display: flex; align-items: center; gap: 14px; }
   header .hdr .ver { margin-left: 0; }
   .update { border-color: var(--accent); background: var(--accent-soft); }
@@ -94,12 +108,38 @@
   <section id="s1">
     <h2><span class="n">1</span>Choose what to put on the stick
       <span class="right"><button class="link" id="refreshSources">Refresh</button></span></h2>
-    <div class="list" id="sources"><div class="muted">Looking up the latest releases…</div></div>
-    <div class="row" id="localRow" hidden>
-      <input type="text" id="localPath" placeholder="Path to an .iso file">
-      <button id="browse">Browse…</button>
+    <div class="tabs">
+      <button data-mode="build" class="on">Build Arch Linux now</button>
+      <button data-mode="arch">Download the official ISO</button>
+      <button data-mode="local">Use an ISO file</button>
     </div>
-    <div class="row"><button class="primary" id="prepare" disabled>Use this</button>
+
+    <div id="m-build">
+      <div class="grid" id="flavours"></div>
+      <div class="opts">
+        <label for="engine">Build with</label>
+        <select id="engine"></select>
+        <div class="hint" id="engineNote"></div>
+        <label>Drivers</label>
+        <label class="chk" style="margin:0"><input type="checkbox" id="nvidia"> Add the NVIDIA driver (nvidia-open, for GTX 16xx / RTX cards)</label>
+        <label for="extra">Extra packages</label>
+        <input type="text" id="extra" placeholder="optional, e.g. htop git neovim" spellcheck="false">
+      </div>
+      <p class="muted" id="buildNote">The ISO is built fresh from today's Arch Linux packages: about 1–2 GB of downloads and
+        10–30 minutes. Desktop flavours start a live session automatically, with an <b>Install Arch Linux</b> icon (archinstall).</p>
+    </div>
+
+    <div id="m-arch" hidden><div class="list" id="archSrc"><div class="muted">Looking up the latest release…</div></div></div>
+
+    <div id="m-local" hidden>
+      <div class="row">
+        <input type="text" id="localPath" placeholder="Path to an .iso file">
+        <button id="browse">Browse…</button>
+      </div>
+    </div>
+
+    <div class="row"><button class="primary" id="prepare">Build</button>
+      <button id="reuse" hidden></button>
       <span class="muted" id="prepNote" style="align-self:center"></span></div>
   </section>
 
@@ -149,36 +189,116 @@ function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;
 
 let showAll = false, info = {}, source = null, image = null, imageSize = 0, disk = null, mode = null;
 
-async function loadSources() {
-  $("sources").innerHTML = '<div class="muted">Looking up the latest releases…</div>';
+let srcMode = "build", flavour = "plasma", flavourList = [], engines = [], archOK = false;
+
+function setMode(m) {
+  srcMode = m;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  ["build", "arch", "local"].forEach(x => $("m-" + x).hidden = x !== m);
+  updatePrepare();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+function ago(t) {
+  const s = (Date.now() - new Date(t)) / 1000;
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min ago";
+  if (s < 86400 * 2) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " days ago";
+}
+
+async function loadFlavours() {
+  try { flavourList = await call("/api/flavours"); } catch (e) { $("flavours").textContent = e.message; return; }
+  $("flavours").innerHTML = flavourList.map(f => `
+    <button class="fl ${f.id === flavour ? "sel" : ""}" data-id="${esc(f.id)}">
+      <span class="t">${esc(f.name)}${f.desktop ? "" : ' <span class="tag">console</span>'}</span>
+      <span class="d">${esc(f.desc)}</span>
+      <span class="s">ISO about ${esc(f.size)}${f.last ? " · built " + ago(f.last.built) : ""}</span>
+    </button>`).join("");
+  document.querySelectorAll(".fl").forEach(b => b.onclick = () => { flavour = b.dataset.id;
+    document.querySelectorAll(".fl").forEach(x => x.classList.toggle("sel", x === b)); updatePrepare(); });
+  updatePrepare();
+}
+
+async function loadEngines() {
+  let r;
+  try { r = await call("/api/engines"); } catch (e) { $("engineNote").textContent = e.message; return; }
+  engines = r.engines || [];
+  const prev = $("engine").value;
+  const ok = engines.filter(e => e.ok);
+  $("engine").innerHTML = (ok.length ? `<option value="auto">Automatic (${esc(ok[0].name)})</option>` : "")
+    + engines.map(e => `<option value="${esc(e.id)}" ${e.ok ? "" : "disabled"}>${esc(e.name)}${e.ok ? "" : " (not available)"}</option>`).join("");
+  if (prev && [...$("engine").options].some(o => o.value === prev && !o.disabled)) $("engine").value = prev;
+  $("engine").disabled = !ok.length;
+  engineNote(r.help);
+  updatePrepare();
+}
+function currentEngine() {
+  const v = $("engine").value;
+  return v === "auto" ? engines.find(e => e.ok) : engines.find(e => e.id === v);
+}
+function engineNote(help) {
+  const e = currentEngine();
+  if (!engines.some(x => x.ok)) {
+    $("engineNote").innerHTML = esc(help || "No way to build here.") +
+      (engines.length ? "<br>" + engines.map(x => `${esc(x.name)}: ${esc(x.note)}`).join("<br>") : "");
+  } else $("engineNote").textContent = e ? e.note : "";
+}
+$("engine").onchange = () => { engineNote(); updatePrepare(); };
+
+async function loadArch() {
   let list;
-  try { list = await call("/api/sources"); } catch (e) { $("sources").textContent = e.message; return; }
-  $("sources").innerHTML = list.map(s => `
-    <label class="opt ${s.ok ? "" : "dis"}" data-id="${esc(s.id)}">
-      <input type="radio" name="src" value="${esc(s.id)}" ${s.ok ? "" : "disabled"}>
+  try { list = await call("/api/sources"); } catch (e) { $("archSrc").textContent = e.message; return; }
+  const s = list.find(x => x.id === "arch");
+  archOK = !!(s && s.ok);
+  $("archSrc").innerHTML = s ? `
+    <label class="opt sel ${s.ok ? "" : "dis"}">
+      <input type="radio" checked ${s.ok ? "" : "disabled"}>
       <span class="t">${esc(s.title)}${s.version ? ` <span class="tag">${esc(s.version)}</span>` : ""}${s.cached ? ' <span class="tag">downloaded</span>' : ""}</span>
       <span class="meta">${human(s.size)}</span>
-      ${s.note ? `<span class="note">${esc(s.note)}</span>` : ""}
-    </label>`).join("");
-  document.querySelectorAll('input[name=src]').forEach(r => r.addEventListener("change", () => pickSource(r.value)));
-  const first = list.find(s => s.ok);
-  if (first && !source) { document.querySelector(`input[value="${first.id}"]`).checked = true; pickSource(first.id); }
-  else if (source) { const r = document.querySelector(`input[value="${source}"]`); if (r && !r.disabled) { r.checked = true; pickSource(source); } }
+      <span class="note">${esc(s.note)}</span>
+    </label>` : "";
+  updatePrepare();
 }
-function pickSource(id) {
-  source = id;
-  document.querySelectorAll("label.opt[data-id]").forEach(l => l.classList.toggle("sel", l.dataset.id === id));
-  $("localRow").hidden = id !== "local";
-  $("prepare").disabled = false;
-  $("prepare").textContent = id === "local" ? "Use this file" : id.startsWith("build:") ? "Build it" : "Download";
-  $("prepNote").textContent = id.startsWith("build:") ? "You'll be asked for your password." : "";
+
+function updatePrepare() {
+  const p = $("prepare"), r = $("reuse"), f = flavourList.find(x => x.id === flavour);
+  r.hidden = true; $("prepNote").textContent = "";
+  if (srcMode === "build") {
+    const e = currentEngine();
+    p.textContent = f && f.last ? "Build again" : "Build " + (f ? f.name : "");
+    p.disabled = !e;
+    if (f && f.last) {
+      r.hidden = false;
+      r.textContent = `Use the one built ${ago(f.last.built)}`;
+      $("prepNote").textContent = f.last.nvidia || f.last.extra ? "(" + [f.last.nvidia ? "NVIDIA" : "", f.last.extra].filter(Boolean).join(", ") + ")" : "";
+    }
+    if (e && e.root) $("prepNote").textContent = "You'll be asked for your password.";
+  } else if (srcMode === "arch") { p.textContent = "Download"; p.disabled = !archOK; }
+  else { p.textContent = "Use this file"; p.disabled = false; }
 }
+
 $("browse").onclick = async () => { try { const r = await call("/api/browse"); if (r.path) $("localPath").value = r.path; } catch (e) { alert(e.message); } };
+function loadSources() { loadFlavours(); loadEngines(); loadArch(); }
 $("refreshSources").onclick = loadSources;
 
+let building = false;
 $("prepare").onclick = async () => {
-  if (source === "local" && !$("localPath").value.trim()) { $("localPath").focus(); return; }
-  try { await call("/api/prepare", { source, path: $("localPath").value.trim() }); mode = "prepare"; showProgress(); }
+  try {
+    if (srcMode === "build") {
+      await call("/api/build", { flavour, engine: $("engine").value, nvidia: $("nvidia").checked, extra: $("extra").value.trim() });
+      const e = currentEngine(); building = true; buildCancelable = !!(e && e.cancel);
+    } else {
+      if (srcMode === "local" && !$("localPath").value.trim()) { $("localPath").focus(); return; }
+      await call("/api/prepare", { source: srcMode, path: $("localPath").value.trim() }); building = false;
+    }
+    mode = "prepare"; showProgress();
+  } catch (e) { alert(e.message); }
+};
+let buildCancelable = true;
+$("reuse").onclick = async () => {
+  const f = flavourList.find(x => x.id === flavour);
+  if (!f || !f.last) return;
+  try { await call("/api/prepare", { source: "local", path: f.last.iso }); building = false; mode = "prepare"; showProgress(); }
   catch (e) { alert(e.message); }
 };
 
@@ -247,7 +367,7 @@ async function poll() {
     const lg = $("log"), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 5;
     lg.textContent = (st.log || []).join("\n");
     if (atEnd) lg.scrollTop = lg.scrollHeight;
-    $("cancel").hidden = !st.running || (st.stage || "").startsWith("Building");
+    $("cancel").hidden = !st.running || (building && !buildCancelable);
     if (st.finished && mode === "update" && !st.error && st.restart) {
       mode = null;
       $("result").className = "result ok"; $("result").textContent = "Updated. Restarting…";
@@ -256,6 +376,7 @@ async function poll() {
     }
     if (st.finished && mode) {
       const m = mode; mode = null;
+      if (building) { building = false; loadFlavours(); }
       ["s1", "s2"].forEach(s => $(s).classList.remove("off"));
       if (st.error) {
         $("result").className = "result bad"; $("result").textContent = st.error;

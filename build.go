@@ -38,13 +38,13 @@ type Flavour struct {
 
 // Keep in step with the case statement in build/build.sh.
 var flavours = []Flavour{
-	{"official", "Arch Linux", "The standard Arch ISO: a text console with the archinstall installer.", "1.4 GB", false},
-	{"plasma", "KDE Plasma", "Full-featured, customisable desktop. Konsole, Dolphin, Kate.", "2.6 GB", true},
-	{"gnome", "GNOME", "Clean, modern desktop. Console, Files, Text Editor.", "2.4 GB", true},
-	{"xfce", "Xfce", "Light and traditional; good on older hardware.", "2.1 GB", true},
-	{"cinnamon", "Cinnamon", "Familiar Windows-like layout, from Linux Mint.", "2.3 GB", true},
-	{"mate", "MATE", "The classic GNOME 2 desktop, light and simple.", "2.1 GB", true},
-	{"lxqt", "LXQt", "Very light Qt desktop for low-end machines.", "2.0 GB", true},
+	{"official", "Arch Linux", "The standard Arch ISO: a text console with the archinstall installer.", "1.3 GB", false},
+	{"plasma", "KDE Plasma", "Full-featured, customisable desktop. Konsole, Dolphin, Kate.", "2.1 GB", true},
+	{"gnome", "GNOME", "Clean, modern desktop. Console, Files, Text Editor.", "1.9 GB", true},
+	{"xfce", "Xfce", "Light and traditional; good on older hardware.", "1.7 GB", true},
+	{"cinnamon", "Cinnamon", "Familiar Windows-like layout, from Linux Mint.", "1.9 GB", true},
+	{"mate", "MATE", "The classic GNOME 2 desktop, light and simple.", "2.0 GB", true},
+	{"lxqt", "LXQt", "Very light Qt desktop for low-end machines.", "1.8 GB", true},
 }
 
 func flavourByID(id string) (Flavour, bool) {
