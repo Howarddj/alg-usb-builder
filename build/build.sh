@@ -83,7 +83,7 @@ if (( alg )); then
     title="Arch Linux GUI (${title#Arch Linux (}"
     # Package lists follow ALG's own editions. calamares and the alg-* packages come from ALG's
     # repos (arch-linux-gui.github.io); everything outside "required" is dropped if it has vanished.
-    common=(xorg bash-completion networkmanager base-devel pacman-contrib xf86-input-libinput virtualbox-guest-utils
+    common=(xorg bash-completion networkmanager base-devel pacman-contrib xf86-input-libinput
             bluez-utils sudo mesa xdg-utils xdg-user-dirs grub os-prober
             alg-welcome alg-app-store alg-fastfetch-config alg-hooks alg-firefox-settings alg-set-once alg-logo
             firefox fastfetch vlc cups yay tela-circle-icon ttf-ms-fonts noto-fonts noto-fonts-cjk)
@@ -254,15 +254,30 @@ Categories=System;
 DESKTOP
         install -m 755 "$assets"/bin/alg-preset "$assets"/bin/alg-finalisation "$assets"/bin/alg-remove-nvidia \
                        "$assets"/bin/alg-live-home "$root/usr/local/bin/"
-        mkdir -p "$root/etc/mkinitcpio.d" "$root/etc/calamares/modules" "$root/etc/skel/.config/autostart"
+        mkdir -p "$root/etc/mkinitcpio.d"
         install -m 644 "$assets/mkinitcpio.d/alg" "$root/etc/mkinitcpio.d/alg"
-        install -m 644 "$assets/calamares/removeuser.conf" "$root/etc/calamares/modules/removeuser.conf"
-        install -m 644 "$assets/skel-autostart/welcome.desktop" "$root/etc/skel/.config/autostart/welcome.desktop"
-        cp -a "$assets/wallpapers/$flavour/." "$root/"
+        # Files that ALG's packages may own as well are staged here and put in place after the
+        # packages are installed (archiso copies the overlay first, and pacman would refuse to
+        # overwrite them), by customize_airootfs.sh below. Existing files are never replaced.
+        stage_dir=$root/usr/share/alg-usb-builder/files
+        mkdir -p "$stage_dir/etc/skel/.config/autostart"
+        install -m 644 "$assets/skel-autostart/welcome.desktop" "$stage_dir/etc/skel/.config/autostart/welcome.desktop"
+        cp -a "$assets/wallpapers/$flavour/." "$stage_dir/"
         if [[ $flavour == xfce ]]; then
-            mkdir -p "$root/etc/lightdm"
-            install -m 644 "$assets/xfce/lightdm-gtk-greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf"
+            mkdir -p "$stage_dir/etc/lightdm"
+            install -m 644 "$assets/xfce/lightdm-gtk-greeter.conf" "$stage_dir/etc/lightdm/lightdm-gtk-greeter.conf"
         fi
+        mkdir -p "$root/root"
+        cat > "$root/root/customize_airootfs.sh" <<'CUSTOM'
+#!/bin/bash
+cp -an /usr/share/alg-usb-builder/files/. /
+rm -rf /usr/share/alg-usb-builder
+# ALG's installer removes the live user at the end; here that user is "arch"
+if [ -f /etc/calamares/modules/removeuser.conf ]; then
+    sed -i 's/^username:.*/username: arch/' /etc/calamares/modules/removeuser.conf
+fi
+CUSTOM
+        chmod 755 "$root/root/customize_airootfs.sh"
         # the live user's home is filled from /etc/skel at boot, when the ALG packages' files are there
         cat > "$sysd/live-home.service" <<'UNIT'
 [Unit]
