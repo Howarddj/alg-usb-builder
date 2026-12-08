@@ -1,0 +1,60 @@
+02:31:17 	unknown (1000)
+02:31:17 	unknown (967)
+02:31:17 	unknown (966)
+02:31:17 	unknown (962)
+02:31:17 	tss (971)
+02:31:17 	unknown (34)
+02:31:17 	unknown (32)
+02:31:17 	systemd-imds (977)
+02:31:17 	systemd-timesync (972)
+02:31:17 Number of gids 23
+02:31:17 	root (0)
+02:31:17 	uuidd (970)
+02:31:17 	unknown (209)
+02:31:17 	unknown (960)
+02:31:17 	unknown (40)
+02:31:17 	network (90)
+02:31:17 	unknown (110)
+02:31:17 	unknown (102)
+02:31:17 	unknown (1000)
+02:31:17 	ftp (11)
+02:31:17 	tty (5)
+02:31:17 	dbus (81)
+02:31:17 	utmp (996)
+02:31:17 	games (50)
+02:31:17 	unknown (967)
+02:31:17 	unknown (966)
+02:31:17 	unknown (962)
+02:31:17 	tss (971)
+02:31:17 	unknown (34)
+02:31:17 	unknown (32)
+02:31:17 	systemd-imds (977)
+02:31:17 	systemd-timesync (972)
+02:31:17 	systemd-journal (981)
+02:31:17 [mkarchiso] INFO: Creating checksum file for self-test...
+02:31:20 [mkarchiso] INFO: Done!
+02:31:20 [mkarchiso] INFO: Creating ISO image...
+02:31:20 Writing the ISO file
+02:31:20 xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+02:31:20 xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1796695487
+02:31:20 Drive current: -outdev 'stdio:/var/tmp/arch-usb-build/out/alg-gnome-2026.12.08-x86_64.iso'
+02:31:20 Media current: stdio file, overwriteable
+02:31:20 Media status : is blank
+02:31:20 Media summary: 0 sessions, 0 data blocks, 0 data, 92.6g free
+02:31:21 xorriso : WARNING : -volid text is too long for Joliet (18 > 16)
+02:31:21 Added to ISO image: directory '/'='/var/tmp/arch-usb-build/w/iso'
+02:31:21 xorriso : UPDATE :     109 files added in 1 seconds
+02:31:21 xorriso : UPDATE :     109 files added in 1 seconds
+02:31:21 xorriso : NOTE : Copying to System Area: 432 bytes from file '/var/tmp/arch-usb-build/w/iso/boot/syslinux/isohdpfx.bin'
+02:31:21 libisofs: NOTE : Automatically adjusted MBR geometry to 1023/148/32
+02:31:21 libisofs: NOTE : Aligned image size to cylinder size by 820 blocks
+02:31:21 xorriso : UPDATE :  5.80% done
+02:31:22 xorriso : UPDATE :  83.01% done
+02:31:23 ISO image produced: 1267056 sectors
+02:31:23 Written to medium : 1267056 sectors at LBA 0
+02:31:23 Writing to 'stdio:/var/tmp/arch-usb-build/out/alg-gnome-2026.12.08-x86_64.iso' completed successfully.
+02:31:23 [mkarchiso] INFO: Done!
+02:31:23 2.5G	/var/tmp/arch-usb-build/out/alg-gnome-2026.12.08-x86_64.iso
+02:31:23 Saving alg-gnome-2026.12.08-x86_64.iso
+02:31:55 Built alg-gnome-2026.12.08-x86_64.iso (2.6 GB) in 27m16s
+ISO: /home/runner/work/alg-usb-builder/alg-usb-builder/cache/alg-usb-builder/isos/alg-gnome-2026.12.08-x86_64.iso

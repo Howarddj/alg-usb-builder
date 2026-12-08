@@ -1,0 +1,60 @@
+02:27:46 	tss (971)
+02:27:46 	unknown (34)
+02:27:46 	unknown (958)
+02:27:46 	unknown (32)
+02:27:46 	unknown (957)
+02:27:46 	systemd-imds (977)
+02:27:46 	systemd-timesync (972)
+02:27:46 Number of gids 22
+02:27:46 	root (0)
+02:27:46 	uuidd (970)
+02:27:46 	unknown (209)
+02:27:46 	unknown (40)
+02:27:46 	network (90)
+02:27:46 	unknown (110)
+02:27:46 	unknown (102)
+02:27:46 	unknown (1000)
+02:27:46 	ftp (11)
+02:27:46 	tty (5)
+02:27:46 	dbus (81)
+02:27:46 	utmp (996)
+02:27:46 	games (50)
+02:27:46 	unknown (966)
+02:27:46 	tss (971)
+02:27:46 	unknown (34)
+02:27:46 	unknown (958)
+02:27:46 	unknown (32)
+02:27:46 	unknown (957)
+02:27:46 	systemd-imds (977)
+02:27:46 	systemd-timesync (972)
+02:27:46 	systemd-journal (981)
+02:27:46 [mkarchiso] INFO: Creating checksum file for self-test...
+02:27:49 [mkarchiso] INFO: Done!
+02:27:49 [mkarchiso] INFO: Creating ISO image...
+02:27:49 Writing the ISO file
+02:27:49 xorriso 1.5.8.pl02 : RockRidge filesystem manipulator, libburnia project.
+02:27:49 xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1796695475
+02:27:49 Drive current: -outdev 'stdio:/var/tmp/arch-usb-build/out/alg-plasma-2026.12.08-x86_64.iso'
+02:27:49 Media current: stdio file, overwriteable
+02:27:49 Media status : is blank
+02:27:49 Media summary: 0 sessions, 0 data blocks, 0 data, 92.0g free
+02:27:49 xorriso : WARNING : -volid text is too long for Joliet (18 > 16)
+02:27:49 Added to ISO image: directory '/'='/var/tmp/arch-usb-build/w/iso'
+02:27:49 xorriso : UPDATE :     109 files added in 1 seconds
+02:27:49 xorriso : UPDATE :     109 files added in 1 seconds
+02:27:49 xorriso : NOTE : Copying to System Area: 432 bytes from file '/var/tmp/arch-usb-build/w/iso/boot/syslinux/isohdpfx.bin'
+02:27:49 libisofs: NOTE : Automatically adjusted MBR geometry to 1019/158/32
+02:27:49 libisofs: NOTE : Aligned image size to cylinder size by 192 blocks
+02:27:49 xorriso : UPDATE :  4.86% done
+02:27:50 xorriso : UPDATE :  50.92% done
+02:27:51 xorriso : UPDATE :  81.73% done
+02:27:52 xorriso : UPDATE :  90.93% done
+02:27:53 xorriso : UPDATE :  98.51% done
+02:27:54 ISO image produced: 1343840 sectors
+02:27:54 Written to medium : 1343840 sectors at LBA 0
+02:27:54 Writing to 'stdio:/var/tmp/arch-usb-build/out/alg-plasma-2026.12.08-x86_64.iso' completed successfully.
+02:27:54 [mkarchiso] INFO: Done!
+02:27:54 2.6G	/var/tmp/arch-usb-build/out/alg-plasma-2026.12.08-x86_64.iso
+02:27:54 Saving alg-plasma-2026.12.08-x86_64.iso
+02:28:55 Built alg-plasma-2026.12.08-x86_64.iso (2.8 GB) in 24m31s
+ISO: /home/runner/work/alg-usb-builder/alg-usb-builder/cache/alg-usb-builder/isos/alg-plasma-2026.12.08-x86_64.iso
