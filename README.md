@@ -21,6 +21,14 @@ from that day's Arch Linux packages, in the flavour you choose.
      (no password, sudo allowed) and have an **Install Arch Linux** icon that runs `archinstall` in a terminal.
      Options: the NVIDIA driver (`nvidia-open`) and any extra packages from the Arch repos.
 
+     **ALG edition** (KDE Plasma, GNOME and Xfce): tick *Arch Linux GUI (ALG) edition* to build the
+     [Arch Linux GUI](https://github.com/arch-linux-gui) version of that desktop instead. It adds ALG's package
+     repositories (`arch-linux-gui.github.io`) next to Arch's and installs ALG's Calamares installer, themes, settings
+     and apps (Welcome app, App Store, Firefox settings and so on), and the ISO's **Install Arch Linux (ALG)** icon
+     starts Calamares instead of `archinstall`. The packages come from ALG's repos, built by that project, not from
+     Arch. Packages that ALG has dropped are left out with a note in the log; if its installer packages disappear the
+     build stops. From the command line: `alg-usb-builder --build plasma --alg`.
+
      Building takes 10–30 minutes and needs Arch Linux to run in. The app uses one of these:
 
      | Where it builds | On | Notes |

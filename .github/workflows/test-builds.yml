@@ -9,7 +9,7 @@ on:
         description: 'Flavours to test (JSON list)'
         default: '["official","plasma","gnome","xfce","cinnamon","mate","lxqt","plasma-alg","gnome-alg","xfce-alg"]'
   push:
-    branches: [alg-edition]
+    branches: [build-at-usb-time]
   schedule:
     - cron: '23 5 3 * *' # monthly, the day after Arch's ISO release: catches renamed packages
 
