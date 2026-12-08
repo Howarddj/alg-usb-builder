@@ -120,13 +120,18 @@
         <label for="engine">Build with</label>
         <select id="engine"></select>
         <div class="hint" id="engineNote"></div>
+        <div id="algRow" hidden>
+          <label>Edition</label>
+          <label class="chk" style="margin:0"><input type="checkbox" id="alg"> Arch Linux GUI (ALG) edition: the ALG installer (Calamares), themes and apps</label>
+          <div class="hint" id="algNote">Uses ALG's own package repositories on top of Arch's. Without it you get plain Arch with the archinstall installer.</div>
+        </div>
         <label>Drivers</label>
         <label class="chk" style="margin:0"><input type="checkbox" id="nvidia"> Add the NVIDIA driver (nvidia-open, for GTX 16xx / RTX cards)</label>
         <label for="extra">Extra packages</label>
         <input type="text" id="extra" placeholder="optional, e.g. htop git neovim" spellcheck="false">
       </div>
       <p class="muted" id="buildNote">The ISO is built fresh from today's Arch Linux packages: about 1–2 GB of downloads and
-        10–30 minutes. Desktop flavours start a live session automatically, with an <b>Install Arch Linux</b> icon (archinstall).</p>
+        10–30 minutes. Desktop flavours start a live session automatically, with an <b>Install Arch Linux</b> icon (archinstall, or the ALG installer for the ALG edition).</p>
     </div>
 
     <div id="m-arch" hidden><div class="list" id="archSrc"><div class="muted">Looking up the latest release…</div></div></div>
@@ -212,10 +217,11 @@ async function loadFlavours() {
     <button class="fl ${f.id === flavour ? "sel" : ""}" data-id="${esc(f.id)}">
       <span class="t">${esc(f.name)}${f.desktop ? "" : ' <span class="tag">console</span>'}</span>
       <span class="d">${esc(f.desc)}</span>
-      <span class="s">ISO about ${esc(f.size)}${f.last ? " · built " + ago(f.last.built) : ""}</span>
+      <span class="s">ISO about ${esc(f.size)}${f.alg ? " · ALG edition available" : ""}</span>
     </button>`).join("");
   document.querySelectorAll(".fl").forEach(b => b.onclick = () => { flavour = b.dataset.id;
     document.querySelectorAll(".fl").forEach(x => x.classList.toggle("sel", x === b)); updatePrepare(); });
+  $("alg").onchange = updatePrepare;
   updatePrepare();
 }
 
@@ -263,14 +269,16 @@ async function loadArch() {
 function updatePrepare() {
   const p = $("prepare"), r = $("reuse"), f = flavourList.find(x => x.id === flavour);
   r.hidden = true; $("prepNote").textContent = "";
+  if (f) { $("algRow").hidden = !f.alg; if (!f.alg) $("alg").checked = false; }
+  const alg = !!(f && f.alg && $("alg").checked), last = f ? (alg ? f.lastAlg : f.last) : null;
   if (srcMode === "build") {
     const e = currentEngine();
-    p.textContent = f && f.last ? "Build again" : "Build " + (f ? f.name : "");
+    p.textContent = last ? "Build again" : "Build " + (f ? (alg ? "ALG " : "") + f.name : "");
     p.disabled = !e;
-    if (f && f.last) {
+    if (last) {
       r.hidden = false;
-      r.textContent = `Use the one built ${ago(f.last.built)}`;
-      $("prepNote").textContent = f.last.nvidia || f.last.extra ? "(" + [f.last.nvidia ? "NVIDIA" : "", f.last.extra].filter(Boolean).join(", ") + ")" : "";
+      r.textContent = `Use the one built ${ago(last.built)}`;
+      $("prepNote").textContent = last.nvidia || last.extra ? "(" + [last.nvidia ? "NVIDIA" : "", last.extra].filter(Boolean).join(", ") + ")" : "";
     }
     if (e && e.root) $("prepNote").textContent = "You'll be asked for your password.";
   } else if (srcMode === "arch") { p.textContent = "Download"; p.disabled = !archOK; }
@@ -285,7 +293,7 @@ let building = false;
 $("prepare").onclick = async () => {
   try {
     if (srcMode === "build") {
-      await call("/api/build", { flavour, engine: $("engine").value, nvidia: $("nvidia").checked, extra: $("extra").value.trim() });
+      await call("/api/build", { flavour, engine: $("engine").value, alg: $("alg").checked && !$("algRow").hidden, nvidia: $("nvidia").checked, extra: $("extra").value.trim() });
       const e = currentEngine(); building = true; buildCancelable = !!(e && e.cancel);
     } else {
       if (srcMode === "local" && !$("localPath").value.trim()) { $("localPath").focus(); return; }
@@ -297,8 +305,9 @@ $("prepare").onclick = async () => {
 let buildCancelable = true;
 $("reuse").onclick = async () => {
   const f = flavourList.find(x => x.id === flavour);
-  if (!f || !f.last) return;
-  try { await call("/api/prepare", { source: "local", path: f.last.iso }); building = false; mode = "prepare"; showProgress(); }
+  const last = f && (f.alg && $("alg").checked ? f.lastAlg : f.last);
+  if (!last) return;
+  try { await call("/api/prepare", { source: "local", path: last.iso }); building = false; mode = "prepare"; showProgress(); }
   catch (e) { alert(e.message); }
 };
 

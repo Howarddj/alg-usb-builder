@@ -1,0 +1,9 @@
+#!/bin/bash
+# Run by Calamares inside the new system, before the initramfs is made: the live image's
+# archiso initramfs settings must not end up on the installed system.
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+if [ -f /etc/mkinitcpio.d/alg ]; then
+    mv -f /etc/mkinitcpio.d/alg /etc/mkinitcpio.d/linux.preset
+fi
+rm -f /usr/local/bin/alg-preset
+exit 0

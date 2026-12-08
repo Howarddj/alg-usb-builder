@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run by Calamares inside the new system. If the live ISO was booted with driver=free,
+# remove the NVIDIA packages again (they are only on the ISO when it was built with them).
+for param in $(cat /proc/cmdline); do
+    [ "$param" = "driver=free" ] || continue
+    pk=$(pacman -Qq nvidia-open nvidia-utils nvidia-settings 2>/dev/null)
+    [ -n "$pk" ] && pacman -Rns --noconfirm $pk
+done
+rm -f /usr/local/bin/alg-remove-nvidia
+exit 0

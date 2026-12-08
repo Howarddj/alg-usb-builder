@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Welcome
+GenericName=Welcome
+Keywords=utility;system;welcome;
+Terminal=false
+Exec=sh -c 'command -v welcome >/dev/null && exec welcome'
+Icon=/usr/share/pixmaps/welcome.png
+Comment=ALG - Welcome App
+Categories=System;
+StartupNotify=true

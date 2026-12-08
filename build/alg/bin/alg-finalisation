@@ -1,0 +1,18 @@
+#!/bin/bash
+# Run by Calamares inside the new system: take the live-session settings out again.
+chmod 750 /etc/sudoers.d /root 2>/dev/null
+[ -d /etc/polkit-1/rules.d ] && chmod 750 /etc/polkit-1/rules.d && chgrp polkitd /etc/polkit-1/rules.d 2>/dev/null
+
+rm -f /etc/sudoers.d/10-live-user /etc/sudoers.d/g_wheel
+rm -f /etc/sddm.conf.d/10-live.conf /etc/lightdm/lightdm.conf.d/10-live.conf
+[ -f /etc/gdm/custom.conf ] && sed -i '/^AutomaticLogin/d' /etc/gdm/custom.conf
+rm -f /etc/dconf/db/local.d/99-live /etc/systemd/system/live-dconf-update.service \
+      /etc/systemd/system/multi-user.target.wants/live-dconf-update.service \
+      /etc/systemd/system/live-home.service /etc/systemd/system/multi-user.target.wants/live-home.service
+rm -f /root/.automated_script.sh /root/.zlogin
+
+sed -i 's/GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ALG"/' /etc/default/grub 2>/dev/null
+sed -i 's/${GRUB_DISTRIBUTOR} Linux/${GRUB_DISTRIBUTOR}/' /etc/grub.d/10_linux 2>/dev/null
+
+rm -f /usr/share/applications/install-alg.desktop /usr/local/bin/{alg-finalisation,alg-live-home,livecd-sound,Installation_guide}
+exit 0

@@ -1,15 +1,15 @@
 name: Test ISO builds
 
-# Builds every flavour exactly as the app does (its --build mode, Docker engine), then boots each
+# Builds every flavour (and the three ALG editions, NAME-alg) exactly as the app does (its --build mode, Docker engine), then boots each
 # ISO in QEMU and takes screenshots, so a broken flavour shows up before a release.
 on:
   workflow_dispatch:
     inputs:
       flavours:
         description: 'Flavours to test (JSON list)'
-        default: '["official","plasma","gnome","xfce","cinnamon","mate","lxqt"]'
+        default: '["official","plasma","gnome","xfce","cinnamon","mate","lxqt","plasma-alg","gnome-alg","xfce-alg"]'
   push:
-    branches: [build-at-usb-time]
+    branches: [alg-edition]
   schedule:
     - cron: '23 5 3 * *' # monthly, the day after Arch's ISO release: catches renamed packages
 
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavour: ${{ fromJSON(inputs.flavours || '["official","plasma","gnome","xfce","cinnamon","mate","lxqt"]') }}
+        flavour: ${{ fromJSON(inputs.flavours || (github.event_name == 'push' && '["plasma-alg","gnome-alg","xfce-alg"]' || '["official","plasma","gnome","xfce","cinnamon","mate","lxqt","plasma-alg","gnome-alg","xfce-alg"]')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -36,7 +36,9 @@ jobs:
         run: |
           mkdir -p cache
           start=$(date +%s)
-          XDG_CACHE_HOME=$PWD/cache ./alg-usb-builder --build ${{ matrix.flavour }} --engine docker 2>&1 | tee build.log
+          fl=${{ matrix.flavour }}; args=$fl
+          case $fl in *-alg) args="${fl%-alg} --alg" ;; esac
+          XDG_CACHE_HOME=$PWD/cache ./alg-usb-builder --build $args --engine docker 2>&1 | tee build.log
           iso=$(ls cache/alg-usb-builder/isos/*.iso)
           echo "ISO=$iso" >> "$GITHUB_ENV"
           echo "### ${{ matrix.flavour }}: $(basename "$iso"), $(du -h "$iso" | cut -f1), built in $(( ($(date +%s) - start) / 60 )) min" >> "$GITHUB_STEP_SUMMARY"

@@ -155,6 +155,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the version")
 	cliBuild := flag.String("build", "", "build this flavour's ISO without the window (official, plasma, gnome, xfce, cinnamon, mate, lxqt)")
 	cliEngine := flag.String("engine", "auto", "with --build: native, docker, podman, wsl or auto")
+	cliAlg := flag.Bool("alg", false, "with --build: the ALG edition (plasma, gnome or xfce): ALG installer, themes and apps")
 	cliNvidia := flag.Bool("nvidia", false, "with --build: add the NVIDIA driver (nvidia-open)")
 	cliExtra := flag.String("extra", "", "with --build: extra packages, space-separated")
 	flag.Parse()
@@ -170,7 +171,7 @@ func main() {
 		log.SetOutput(os.Stdout)
 		log.SetFlags(log.Ltime)
 		cancel, _ := job.start("Building")
-		iso, err := buildISO(BuildRequest{Flavour: *cliBuild, Engine: *cliEngine, NVIDIA: *cliNvidia, Extra: *cliExtra}, cancel)
+		iso, err := buildISO(BuildRequest{Flavour: *cliBuild, Engine: *cliEngine, ALG: *cliAlg, NVIDIA: *cliNvidia, Extra: *cliExtra}, cancel)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "build failed:", err)
 			os.Exit(1)
@@ -229,11 +230,12 @@ func main() {
 	mux.HandleFunc("/api/flavours", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		type fl struct {
 			Flavour
-			Last *BuildInfo `json:"last"`
+			Last    *BuildInfo `json:"last"`
+			LastALG *BuildInfo `json:"lastAlg"`
 		}
 		var out []fl
 		for _, f := range flavours {
-			out = append(out, fl{f, lastBuild(f.ID)})
+			out = append(out, fl{f, lastBuild(f.ID, false), lastBuild(f.ID, true)})
 		}
 		return out, nil
 	}))

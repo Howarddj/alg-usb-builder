@@ -1,0 +1,9 @@
+#!/bin/bash
+# Fills the live user's home from /etc/skel (the ALG settings packages put the desktop
+# configuration there) and puts the installer on the desktop.
+h=/home/arch
+mkdir -p "$h/Desktop"
+cp -rn /etc/skel/. "$h/"
+cp -f /usr/share/applications/install-alg.desktop "$h/Desktop/"
+chmod +x "$h/Desktop/install-alg.desktop"
+chown -R arch:arch "$h"

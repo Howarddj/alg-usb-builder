@@ -3,8 +3,11 @@
 # Runs as root inside Arch Linux: the user's own Arch system, an archlinux container
 # (Docker/Podman) or Arch on WSL. Started by ALG USB Builder; can also be run by hand:
 #
-#   build.sh --flavour plasma --out /path/to/dir [--nvidia] [--extra "pkg1 pkg2"]
+#   build.sh --flavour plasma --out /path/to/dir [--alg] [--nvidia] [--extra "pkg1 pkg2"]
 #            [--work /var/tmp/dir] [--update-system] [--owner UID:GID]
+#
+# --alg (plasma, gnome and xfce only) builds the Arch Linux GUI edition: ALG's package repos,
+# its Calamares installer, themes, settings and apps, instead of archinstall.
 #
 # The base is archiso's own "releng" profile (the one the official ISO is built from),
 # taken from the installed archiso package, so it always matches the current Arch release.
@@ -14,11 +17,12 @@
 # Progress lines for the app start with "@@ ".
 set -euo pipefail
 
-flavour=official out="" nvidia=0 extra="" work=/var/tmp/arch-usb-build update_system=0 owner=""
+flavour=official out="" alg=0 nvidia=0 extra="" work=/var/tmp/arch-usb-build update_system=0 owner=""
 while (( $# )); do
     case $1 in
         --flavour) flavour=$2; shift ;;
         --out) out=$2; shift ;;
+        --alg) alg=1 ;;
         --nvidia) nvidia=1 ;;
         --extra) extra=$2; shift ;;
         --work) work=$2; shift ;;
@@ -71,12 +75,44 @@ case $flavour in
     *) fail "unknown flavour '$flavour' (official, plasma, gnome, xfce, cinnamon, mate, lxqt)" ;;
 esac
 desktop=0; [[ -n $dm ]] && desktop=1
-if (( desktop )); then
+assets=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/alg
+optional=()   # packages that are left out, with a note, if they have gone from the repos
+if (( alg )); then
+    case $flavour in plasma|gnome|xfce) ;; *) fail "the ALG edition exists for plasma, gnome and xfce only" ;; esac
+    [[ -d $assets ]] || fail "the ALG files are missing ($assets)"
+    title="Arch Linux GUI (${title#Arch Linux (}"
+    # Package lists follow ALG's own editions. calamares and the alg-* packages come from ALG's
+    # repos (arch-linux-gui.github.io); everything outside "required" is dropped if it has vanished.
+    common=(xorg bash-completion networkmanager base-devel pacman-contrib xf86-input-libinput virtualbox-guest-utils
+            bluez-utils sudo mesa xdg-utils xdg-user-dirs grub os-prober
+            alg-welcome alg-app-store alg-fastfetch-config alg-hooks alg-firefox-settings alg-set-once alg-logo
+            firefox fastfetch vlc cups yay tela-circle-icon ttf-ms-fonts noto-fonts noto-fonts-cjk)
+    required=(calamares alg-theme-cala-config)
+    case $flavour in
+        plasma)
+            required+=(plasma-meta sddm alg-plasma-settings)
+            pkgs=(plasma-meta sddm alg-plasma-settings pipewire-pulse linux-headers konsole kate dolphin dolphin-plugins
+                  ark spectacle gwenview filelight kcalc okular mcmojave-cursors) ;;
+        gnome)
+            required+=(gnome gdm alg-gnome-settings)
+            pkgs=(gnome gdm gnome-tweaks alg-gnome-settings gnome-browser-connector gnome-shell-extensions pipewire-pulse
+                  vimix-cursors orchis-theme-git archlinux-wallpaper bluez gnome-bluetooth-3.0 qt6-wayland) ;;
+        xfce)
+            required+=(xfce4 lightdm alg-xfce-settings)
+            pkgs=(xfce4 xfce4-goodies lightdm lightdm-gtk-greeter network-manager-applet xf86-video-intel mugshot
+                  thunar-archive-plugin file-roller alg-xfce-settings pulseaudio pulseaudio-alsa pulseaudio-bluetooth
+                  pavucontrol gvfs galculator xdotool system-config-printer bluez blueman alg-qogir-theme) ;;
+    esac
+    pkgs+=("${common[@]}" calamares alg-theme-cala-config)
+    for p in "${pkgs[@]}"; do [[ " ${required[*]} " == *" $p "* ]] || optional+=("$p"); done
+    (( nvidia )) && pkgs+=(nvidia-settings)
+elif (( desktop )); then
     pkgs+=(networkmanager pipewire pipewire-pulse pipewire-alsa wireplumber bluez bluez-utils
            firefox gparted mesa vulkan-radeon vulkan-intel noto-fonts noto-fonts-emoji
            xdg-user-dirs xdg-utils archinstall sudo)
 fi
 (( nvidia )) && pkgs+=(nvidia-open nvidia-utils)
+optional+=($extra)
 for p in $extra; do pkgs+=("$p"); done
 
 # ---------------------------------------------------------------- tools
@@ -104,19 +140,40 @@ prof=$work/profile
 cp -a "$releng" "$prof"
 root=$prof/airootfs
 
+pm=(pacman)
+if (( alg )); then
+    # ALG's own package repos, next to Arch's, for the build and for the installed system
+    cat >> "$prof/pacman.conf" <<'ALGREPOS'
+
+[alg-repo]
+SigLevel = Optional TrustedOnly
+Server = https://arch-linux-gui.github.io/$repo/$arch
+
+[alg-settings]
+SigLevel = Optional TrustedOnly
+Server = https://arch-linux-gui.github.io/$repo/$arch
+ALGREPOS
+    mkdir -p "$root/etc"
+    cp "$prof/pacman.conf" "$root/etc/pacman.conf"
+    dbtmp=$work/db
+    mkdir -p "$dbtmp"
+    pm=(pacman --config "$prof/pacman.conf" --dbpath "$dbtmp")
+fi
+
 # Check every added package exists before the long build: optional extras that are gone are
 # dropped with a note, but a missing desktop package stops the build.
 if (( ${#pkgs[@]} )); then
-    stage "Checking ${#pkgs[@]} packages against the Arch repos"
-    pacman -Sy >/dev/null
-    mapfile -t missing < <(pacman -Sp --print-format '%n' "${pkgs[@]}" 2>&1 >/dev/null | sed -n 's/^error: target not found: //p')
+    if (( alg )); then stage "Checking ${#pkgs[@]} packages against the Arch and ALG repos"
+    else stage "Checking ${#pkgs[@]} packages against the Arch repos"; fi
+    "${pm[@]}" -Sy >/dev/null || fail "could not sync the package databases (is arch-linux-gui.github.io reachable?)"
+    mapfile -t missing < <("${pm[@]}" -Sp --print-format '%n' "${pkgs[@]}" 2>&1 >/dev/null | sed -n 's/^error: target not found: //p')
     if (( ${#missing[@]} )); then
         bad_extra=() bad_core=()
         for m in "${missing[@]}"; do
-            if [[ " $extra " == *" $m "* ]]; then bad_extra+=("$m"); else bad_core+=("$m"); fi
+            if [[ " ${optional[*]} " == *" $m "* ]]; then bad_extra+=("$m"); else bad_core+=("$m"); fi
         done
-        (( ${#bad_core[@]} )) && fail "these ${flavour} packages are no longer in the Arch repos: ${bad_core[*]} (the app needs an update)"
-        note "Not in the Arch repos, left out: ${bad_extra[*]}"
+        (( ${#bad_core[@]} )) && fail "these ${flavour} packages are no longer in the package repos: ${bad_core[*]} (the app needs an update)"
+        note "Not in the repos any more, left out: ${bad_extra[*]}"
         keep=()
         for p in "${pkgs[@]}"; do [[ " ${bad_extra[*]} " == *" $p "* ]] || keep+=("$p"); done
         pkgs=("${keep[@]}")
@@ -127,6 +184,7 @@ fi
 slug=${flavour}; [[ $flavour == official ]] && slug=""
 iso_name="archlinux${slug:+-$slug}"
 label_tag=$(echo "${slug:0:6}" | tr a-z A-Z)
+if (( alg )); then iso_name="alg-${flavour}"; label_tag="ALG$(echo "${flavour:0:3}" | tr a-z A-Z)"; fi
 sed -i \
     -e "s/^iso_name=.*/iso_name=\"${iso_name}\"/" \
     -e "s/^iso_label=\"ARCH_/iso_label=\"ARCH${label_tag:+_$label_tag}_/" \
@@ -179,9 +237,48 @@ EOF
                 > "$root/etc/lightdm/lightdm.conf.d/10-live.conf" ;;
     esac
 
-    # "Install Arch Linux": desktop icon and menu entry that start archinstall in a terminal.
     mkdir -p "$root/usr/share/applications" "$root/usr/local/bin" "$root/home/arch/Desktop"
-    cat > "$root/usr/local/bin/install-arch" <<'EOF'
+    if (( alg )); then
+        # ALG's Calamares installer. alg-theme-cala-config brings its settings; these are the
+        # helper scripts those settings run, adapted to the live user "arch".
+        inst=install-alg.desktop
+        cat > "$root/usr/share/applications/$inst" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Install Arch Linux (ALG)
+Comment=Install Arch Linux GUI to this computer
+Icon=calamares
+Exec=/etc/calamares/launch.sh
+Terminal=false
+Categories=System;
+DESKTOP
+        install -m 755 "$assets"/bin/alg-preset "$assets"/bin/alg-finalisation "$assets"/bin/alg-remove-nvidia \
+                       "$assets"/bin/alg-live-home "$root/usr/local/bin/"
+        mkdir -p "$root/etc/mkinitcpio.d" "$root/etc/calamares/modules" "$root/etc/skel/.config/autostart"
+        install -m 644 "$assets/mkinitcpio.d/alg" "$root/etc/mkinitcpio.d/alg"
+        install -m 644 "$assets/calamares/removeuser.conf" "$root/etc/calamares/modules/removeuser.conf"
+        install -m 644 "$assets/skel-autostart/welcome.desktop" "$root/etc/skel/.config/autostart/welcome.desktop"
+        cp -a "$assets/wallpapers/$flavour/." "$root/"
+        if [[ $flavour == xfce ]]; then
+            mkdir -p "$root/etc/lightdm"
+            install -m 644 "$assets/xfce/lightdm-gtk-greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf"
+        fi
+        # the live user's home is filled from /etc/skel at boot, when the ALG packages' files are there
+        cat > "$sysd/live-home.service" <<'UNIT'
+[Unit]
+Description=Set up the live user's home
+Before=display-manager.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/alg-live-home
+[Install]
+WantedBy=multi-user.target
+UNIT
+        ln -sf ../live-home.service "$sysd/multi-user.target.wants/live-home.service"
+    else
+        # "Install Arch Linux": desktop icon and menu entry that start archinstall in a terminal.
+        inst=install-arch.desktop
+        cat > "$root/usr/local/bin/install-arch" <<'EOF'
 #!/bin/bash
 echo "Arch Linux installer (archinstall)"
 echo "It will ask about disks, desktop, users and so on, then install. Ctrl+C quits."
@@ -190,7 +287,7 @@ sudo archinstall
 echo
 read -rp "archinstall has finished. Press Enter to close this window. "
 EOF
-    cat > "$root/usr/share/applications/install-arch.desktop" <<EOF
+        cat > "$root/usr/share/applications/$inst" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Install Arch Linux
@@ -200,14 +297,15 @@ Exec=${term} /usr/local/bin/install-arch
 Terminal=false
 Categories=System;
 EOF
-    cp "$root/usr/share/applications/install-arch.desktop" "$root/home/arch/Desktop/"
-    chmod +x "$root/home/arch/Desktop/install-arch.desktop"
+        cp "$root/usr/share/applications/$inst" "$root/home/arch/Desktop/"
+        chmod +x "$root/home/arch/Desktop/$inst"
+    fi
     # GNOME has no desktop icons: put the installer in the dash instead.
     if [[ $flavour == gnome ]]; then
         mkdir -p "$root/etc/dconf/db/local.d" "$root/etc/dconf/profile"
         printf 'user-db:user\nsystem-db:local\n' > "$root/etc/dconf/profile/user"
-        printf "[org/gnome/shell]\nfavorite-apps=['install-arch.desktop', 'firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop']\n" \
-            > "$root/etc/dconf/db/local.d/00-live"
+        printf "[org/gnome/shell]\nfavorite-apps=['"$inst"', 'firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop']\n" \
+            > "$root/etc/dconf/db/local.d/99-live"
         # compiled at boot (dconf update needs the dconf binary from the image)
         mkdir -p "$sysd/multi-user.target.wants"
         cat > "$sysd/live-dconf-update.service" <<'EOF'
@@ -229,10 +327,20 @@ file_permissions+=(
   ["/etc/sudoers.d/10-live-user"]="0:0:440"
   ["/home/arch"]="1000:1000:750"
   ["/home/arch/Desktop"]="1000:1000:755"
-  ["/home/arch/Desktop/install-arch.desktop"]="1000:1000:755"
-  ["/usr/local/bin/install-arch"]="0:0:755"
 )
 EOF
+    if (( alg )); then
+        cat >> "$prof/profiledef.sh" <<'EOF'
+file_permissions+=(
+  ["/usr/local/bin/alg-preset"]="0:0:755"
+  ["/usr/local/bin/alg-finalisation"]="0:0:755"
+  ["/usr/local/bin/alg-remove-nvidia"]="0:0:755"
+  ["/usr/local/bin/alg-live-home"]="0:0:755"
+)
+EOF
+    else
+        printf 'file_permissions+=(\n  ["/home/arch/Desktop/install-arch.desktop"]="1000:1000:755"\n  ["/usr/local/bin/install-arch"]="0:0:755"\n)\n' >> "$prof/profiledef.sh"
+    fi
 fi
 if (( nvidia )); then
     # nvidia-open needs kernel modesetting; keep nouveau out of the way.

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,7 +26,7 @@ import (
 	"time"
 )
 
-//go:embed build/build.sh
+//go:embed build
 var buildFiles embed.FS
 
 type Flavour struct {
@@ -34,17 +35,18 @@ type Flavour struct {
 	Desc    string `json:"desc"`
 	Size    string `json:"size"` // rough ISO size
 	Desktop bool   `json:"desktop"`
+	ALG     bool   `json:"alg"` // can be built as the ALG edition
 }
 
 // Keep in step with the case statement in build/build.sh.
 var flavours = []Flavour{
-	{"official", "Arch Linux", "The standard Arch ISO: a text console with the archinstall installer.", "1.3 GB", false},
-	{"plasma", "KDE Plasma", "Full-featured, customisable desktop. Konsole, Dolphin, Kate.", "2.1 GB", true},
-	{"gnome", "GNOME", "Clean, modern desktop. Console, Files, Text Editor.", "1.9 GB", true},
-	{"xfce", "Xfce", "Light and traditional; good on older hardware.", "1.7 GB", true},
-	{"cinnamon", "Cinnamon", "Familiar Windows-like layout, from Linux Mint.", "1.9 GB", true},
-	{"mate", "MATE", "The classic GNOME 2 desktop, light and simple.", "2.0 GB", true},
-	{"lxqt", "LXQt", "Very light Qt desktop for low-end machines.", "1.8 GB", true},
+	{"official", "Arch Linux", "The standard Arch ISO: a text console with the archinstall installer.", "1.3 GB", false, false},
+	{"plasma", "KDE Plasma", "Full-featured, customisable desktop. Konsole, Dolphin, Kate.", "2.1 GB", true, true},
+	{"gnome", "GNOME", "Clean, modern desktop. Console, Files, Text Editor.", "1.9 GB", true, true},
+	{"xfce", "Xfce", "Light and traditional; good on older hardware.", "1.7 GB", true, true},
+	{"cinnamon", "Cinnamon", "Familiar Windows-like layout, from Linux Mint.", "1.9 GB", true, false},
+	{"mate", "MATE", "The classic GNOME 2 desktop, light and simple.", "2.0 GB", true, false},
+	{"lxqt", "LXQt", "Very light Qt desktop for low-end machines.", "1.8 GB", true, false},
 }
 
 func flavourByID(id string) (Flavour, bool) {
@@ -182,6 +184,7 @@ func noEngineHelp() string {
 type BuildRequest struct {
 	Flavour string `json:"flavour"`
 	Engine  string `json:"engine"`
+	ALG     bool   `json:"alg"` // Arch Linux GUI edition: ALG installer, themes and apps
 	NVIDIA  bool   `json:"nvidia"`
 	Extra   string `json:"extra"`
 }
@@ -196,9 +199,17 @@ type BuildInfo struct {
 
 func isoDir() string { return filepath.Join(cacheDir(), "isos") }
 
+// buildKey names the saved record of a flavour's newest build (ALG editions have their own).
+func buildKey(flavour string, alg bool) string {
+	if alg {
+		return flavour + "-alg"
+	}
+	return flavour
+}
+
 // lastBuild returns the newest finished build of a flavour, if its ISO is still there.
-func lastBuild(flavour string) *BuildInfo {
-	b, err := os.ReadFile(filepath.Join(isoDir(), flavour+".json"))
+func lastBuild(flavour string, alg bool) *BuildInfo {
+	b, err := os.ReadFile(filepath.Join(isoDir(), buildKey(flavour, alg)+".json"))
 	if err != nil {
 		return nil
 	}
@@ -222,8 +233,10 @@ var validPkg = func(s string) bool {
 }
 
 func (r *BuildRequest) validate() error {
-	if _, ok := flavourByID(r.Flavour); !ok {
+	if f, ok := flavourByID(r.Flavour); !ok {
 		return fmt.Errorf("unknown flavour %q", r.Flavour)
+	} else if r.ALG && !f.ALG {
+		return fmt.Errorf("the ALG edition exists for KDE Plasma, GNOME and Xfce only")
 	}
 	var keep []string
 	for _, p := range strings.Fields(strings.ReplaceAll(r.Extra, ",", " ")) {
@@ -273,8 +286,24 @@ func buildISO(req BuildRequest, cancel chan struct{}) (string, error) {
 			return "", err
 		}
 	}
-	script, _ := buildFiles.ReadFile("build/build.sh")
-	if err := os.WriteFile(filepath.Join(src, "build.sh"), script, 0o755); err != nil {
+	// build.sh and the files it uses (build/alg/...) go to a folder the engine can see
+	if err := fs.WalkDir(buildFiles, "build", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(src, filepath.FromSlash(strings.TrimPrefix(p, "build/")))
+		if p == "build" {
+			dst = src
+		}
+		if d.IsDir() {
+			return os.MkdirAll(dst, 0o755)
+		}
+		data, err := buildFiles.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o755)
+	}); err != nil {
 		return "", err
 	}
 	if free := freeSpace(out); free >= 0 && free < 4e9 {
@@ -282,6 +311,9 @@ func buildISO(req BuildRequest, cancel chan struct{}) (string, error) {
 	}
 
 	args := []string{"--flavour", fl.ID}
+	if req.ALG {
+		args = append(args, "--alg")
+	}
 	if req.NVIDIA {
 		args = append(args, "--nvidia")
 	}
@@ -419,7 +451,7 @@ func buildISO(req BuildRequest, cancel chan struct{}) (string, error) {
 	}
 	bi := BuildInfo{BuildRequest: req, ISO: iso, Size: size, Built: time.Now(), Engine: eng.ID}
 	if b, err := json.MarshalIndent(bi, "", "  "); err == nil {
-		os.WriteFile(filepath.Join(out, fl.ID+".json"), b, 0o644)
+		os.WriteFile(filepath.Join(out, buildKey(fl.ID, req.ALG)+".json"), b, 0o644)
 	}
 	job.logf("Built %s (%s) in %s", filepath.Base(iso), human(size), time.Since(started).Round(time.Second))
 	return iso, nil
